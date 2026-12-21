@@ -1,6 +1,6 @@
 {
 	"name": "tandemsync",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Obsidian plugin that syncs your vault in real time with your own TandemSync server",
 	"main": "main.js",
 	"type": "module",
