@@ -6,7 +6,7 @@
 	"description": "Self-hosted real-time sync server for the TandemSync Obsidian plugin (HTTP + WebSocket + SQLite).",
 	"scripts": {
 		"start": "node server.mjs",
-		"test": "node --test test/"
+		"test": "node --test \"test/*.test.mjs\""
 	},
 	"engines": {
 		"node": ">=22.5"
