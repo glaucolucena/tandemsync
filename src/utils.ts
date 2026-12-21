@@ -104,7 +104,14 @@ export async function runPool<T>(
 }
 
 // True when `newer` keeps everything in `older`: one block of added text, or every line of `older` still present.
+// Windows saves notes with CRLF, Linux and macOS with LF. The text is the same, so it must not count as a change.
+export function normalizeEol(text: string): string {
+	return text.replace(/\r\n?/g, "\n");
+}
+
 export function covers(newer: string, older: string): boolean {
+	newer = normalizeEol(newer);
+	older = normalizeEol(older);
 	const d = commonDiff(older, newer);
 	if (!d || d.deleteCount === 0) return true;
 	const lines = new Set(newer.split("\n"));

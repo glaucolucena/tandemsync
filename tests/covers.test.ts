@@ -34,3 +34,13 @@ test("two devices that each added something different do not cover each other", 
 test("blank lines are ignored", () => {
 	assert.ok(covers("a\nb", "a\n\n\nb"));
 });
+
+test("Windows and Linux line endings count as the same text", () => {
+	assert.ok(covers("a\r\nb\r\nc", "a\nb\nc"));
+	assert.ok(covers("a\nb\nc", "a\r\nb\r\nc"));
+	assert.ok(covers("a\r\nb\r\nnew", "a\nb"));
+});
+
+test("real changes are still caught when the line endings differ", () => {
+	assert.ok(!covers("a\r\nB\r\nc", "a\nb\nc"));
+});

@@ -15,6 +15,7 @@ import { DeviceInfo, RECENT_DEVICE_MS, SYNC_FORMAT, listDevices, reportDevice } 
 import { Connection, isNetworkError } from "./connection";
 import {
 	conflictPath,
+	normalizeEol,
 	covers,
 	errorCode,
 	errorMessage,
@@ -971,7 +972,7 @@ export class SyncEngine {
 		if (row.content === undefined) row.content = await this.fetchContent(row.id);
 		const local = this.live?.currentText(path) ?? (await this.readText(path));
 		const h = hashString(local);
-		if (h !== hashString(row.content ?? "")) return false;
+		if (h !== hashString(row.content ?? "") && hashString(normalizeEol(local)) !== hashString(normalizeEol(row.content ?? ""))) return false;
 		this.state.set(path, { h, lm: stat.mtime, ls: stat.size, ru: row.updated_at });
 		return true;
 	}
