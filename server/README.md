@@ -1,0 +1,99 @@
+# TandemSync server
+
+The server the TandemSync plugin talks to. A small Node program (HTTP + WebSocket + SQLite, two runtime dependencies) that needs no external database and fits in 256 MB of memory.
+
+## What it stores
+
+- **Notes and metadata** in one SQLite file (`sync.db`), plus up to 50 older versions per note.
+- **Attachments** (images, PDFs) as plain files in `blobs/`.
+- **Accesses** in `tokens.json`: one token per person or device, each bound to one vault.
+- **Invitations** in the same SQLite file.
+
+Everything lives in one folder (`DATA_DIR`). Backing up that folder backs up the server.
+
+## Run with Docker
+
+```
+docker build -t tandemsync-server .
+docker run -d --name tandemsync --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v /srv/tandemsync/data:/data \
+  -e PUBLIC_URL=https://sync.example.com \
+  tandemsync-server
+```
+
+`PUBLIC_URL` is the address people use to reach the server. It goes into connection links and invitation pages.
+
+### HTTPS is required
+
+Obsidian on phones only talks to `https` addresses. Put a reverse proxy (Caddy, Traefik, Nginx) in front that terminates HTTPS and forwards to port 8080, **WebSocket included**. With Caddy:
+
+```
+sync.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+## Environment variables
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `PUBLIC_URL` | Public address of the server (links and invitations) | empty (invitations off) |
+| `DATA_DIR` | Database, attachments and tokens | `./data` |
+| `PORT` | Listening port | `8080` |
+| `TOKENS_FILE` | Accesses file | `$DATA_DIR/tokens.json` |
+| `PLUGIN_DIR` | Folder with `main.js`, `manifest.json`, `styles.css`, so invitation pages can offer the plugin as a download | empty |
+| `BRAT_REPO` | `user/repo` of the plugin on GitHub; invitation pages then explain the BRAT install | empty |
+| `INSTALL_MODE` | Force the "install the plugin" step text: `store`, `brat` or `manual` | automatic |
+
+## Giving someone access
+
+Inside the container (`docker exec tandemsync ...`) or directly with Node:
+
+```
+node admin.mjs invite my-vault "Anna phone"        # single-use invitation, valid 7 days; prints the page address
+node admin.mjs invite my-vault "Anna phone" 14     # valid 14 days
+node admin.mjs invites                             # list invitations and whether they were used
+node admin.mjs uninvite K7P2-XQ9M-4TRB             # delete an invitation
+
+node admin.mjs add my-vault "Anna laptop"          # create the access right away and print the connection link
+node admin.mjs link "Anna laptop"                  # print the link of an existing access again
+node admin.mjs list                                # list accesses (token masked)
+node admin.mjs revoke "Anna laptop"                # remove access; the device loses its connection
+```
+
+### How an invitation works
+
+1. You run `invite` and send the address (`https://sync.example.com/entrar/K7P2-XQ9M-4TRB`) to the person.
+2. The page explains the steps (install Obsidian, install the plugin, connect), in Portuguese or English according to the device, and shows a QR code to open the same page on a phone. When `PLUGIN_DIR` is set it offers the plugin as a single `tandemsync.zip`.
+3. When the person presses **Open in Obsidian**, the server creates their access and Obsidian connects by itself.
+4. An invitation is for **one device** and **expires**. After use, the page re-delivers the connection for 15 minutes (in case Obsidian did not open), then stops working.
+
+The real token **never appears in the page or the QR code**: it is created at redemption. One invitation per device lets you revoke one without touching the others. Attempts are rate limited per address (30 per 10 minutes); pages are sent with no-cache and no-index headers.
+
+## Security
+
+- A token sees **only its own vault**.
+- `tokens.json` is written with mode 600; keep the data folder readable only by its owner.
+- Every request needs `Authorization: Bearer <token>`, except invitation pages and the plugin download.
+- Do not expose port 8080 directly: always use the HTTPS proxy.
+- Whoever administers the server can read the notes stored on it. If that matters, host it yourself.
+
+## Backup
+
+Copy `DATA_DIR`. For SQLite make a consistent copy instead of copying the open file:
+
+```
+python3 -c "import sqlite3;a=sqlite3.connect('/srv/tandemsync/data/sync.db');b=sqlite3.connect('/backup/sync.db');a.backup(b)"
+```
+
+plus `blobs/` and `tokens.json`.
+
+## Tests
+
+```
+npm ci
+npm test
+```
+
+The tests start the real server on random ports and also exercise the plugin's client against it.
