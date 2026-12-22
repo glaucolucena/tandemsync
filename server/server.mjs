@@ -305,6 +305,7 @@ async function handlePublic(req, res, url) {
 const handleAdmin = createAdmin({
   db, tokensFile: TOKENS_FILE, publicUrl: PUBLIC_URL, password: process.env.ADMIN_PASSWORD ?? "", readBody,
   onRevoke: () => dropRevoked(),
+  isOnline: (token) => [...topics.values()].some((set) => [...set].some((c) => c.token === token)),
 });
 
 // A live connection is only checked when it opens, so close the ones whose access is gone.

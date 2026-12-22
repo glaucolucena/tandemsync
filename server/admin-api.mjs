@@ -25,7 +25,7 @@ const label = (v) => { const s = String(v ?? "").trim(); return s && s.length <=
 const validDays = (v) => { const d = Number(v); return Number.isFinite(d) && d > 0 && d <= 90 ? d : null; };
 const tenantOf = (v) => v.tenant ?? v.vault;
 
-export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, readBody, onRevoke }) {
+export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, readBody, onRevoke, isOnline = () => false }) {
   const enabled = setupKey.length >= MIN_PASSWORD;
   if (setupKey && !enabled) console.warn(`ADMIN_PASSWORD ignored: use at least ${MIN_PASSWORD} characters`);
   const failures = new Map(); // ip -> { n, since }
@@ -103,7 +103,7 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
         members: shared ? roles.membersOf(db, name) : [],
         accesses: tokens.filter(([, v]) => tenantOf(v) === name && mine(v.user)).map(([token, v]) => {
           const id = acc.accessId(token), s = seen.get(id);
-          return { id, name: v.name ?? "", user: v.user ?? "", seen: s?.seen ?? 0, device: s?.device ?? "", version: s?.version ?? "" };
+          return { id, online: isOnline(token), name: v.name ?? "", user: v.user ?? "", seen: s?.seen ?? 0, device: s?.device ?? "", version: s?.version ?? "" };
         }),
         invites: invites.filter((i) => i.tenant === name && mine(i.user)).map((i) => ({
           code: i.code, name: i.name, user: i.user, status: i.status, expiresAt: i.expiresAt,

@@ -102,6 +102,7 @@ test("shared vault: admin, editor and reader", async () => {
   const ws = new WebSocket(`${base.replace("http", "ws")}/v1/ws?token=${editor}`);
   await new Promise((r) => ws.once("message", r));
   const closed = new Promise((r) => ws.once("close", r));
+  assert.deepEqual((await vault(ana, "team")).accesses.map((a) => a.online).sort(), [false, true], "only the connected device shows as online");
   assert.equal((await call(ana, "member-role", { vault: "team", login: bia, role: "reader" })).status, 200);
   await closed;
   assert.equal((await write(editor, "team", "c")).error.code, "READONLY");

@@ -28,8 +28,12 @@ label input { margin-top:4px; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
 #gate { max-width:400px; margin:8vh auto; padding:0 16px; }
 #gate button[type=submit] { width:100%; margin-top:16px; }
-header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
-header .right { display:flex; gap:8px; align-items:center; }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:14px max(20px, calc((100% - 1100px) / 2 + 20px)); border-bottom:1px solid var(--line); background:var(--card); }
+header .right { display:flex; gap:8px; align-items:center; min-width:0; }
+header .right button { flex:none; } #who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.dot.on { box-shadow:0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.item > .who > svg.i.state-on { color:var(--good); } .item > .who > svg.i.state-off { color:var(--warn); }
+nav .vault span.dot { display:inline-block; margin:0 0 0 8px; }
 .layout { display:grid; grid-template-columns:230px minmax(0,1fr); gap:20px; max-width:1100px; margin:0 auto; padding:20px; }
 @media (max-width:760px) { .layout { grid-template-columns:1fr; padding:12px; } }
 nav { display:flex; flex-direction:column; gap:8px; }
@@ -156,7 +160,11 @@ const T = {
 };
 // Fixed drawings, never data: the only markup written as HTML.
 const ICONS = {
-  logo:'<path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/>',
+  // the same drawings the plugin shows in Obsidian (Lucide, ISC licence)
+  logo:'<path d="M3 12a9 9 0 0 1 9-9 9.8 9.8 0 0 1 6.7 2.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.8 9.8 0 0 1-6.7-2.7L3 16M8 16H3v5"/>',
+  "cloud-check":'<path d="m17 15-5.5 5.5L9 18M5 17.7A7 7 0 1 1 15.7 10h1.8a4.5 4.5 0 0 1 1.5 8.7"/>',
+  "cloud-off":'<path d="m2 2 20 20M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2M21.5 16.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 10 5.1"/>',
+  "wifi-off":'<path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M2 2l20 20"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3.5-5.5 7-5.5s7 2 7 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2.5.6 4 2.3 4 5"/>',
   vault:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M12 9V7M12 17v-2"/>',
@@ -292,15 +300,19 @@ const count = (n, one, many) => n + " " + (n === 1 ? one : many);
 
 const row = (ic, main, ...actions) => h("div.item", {}, h("div.who", {}, icon(ic), h("div", {}, ...main)), h("div.actions", {}, ...actions));
 
+const online = (a) => a.online || (a.seen > 0 && Date.now() - a.seen < 180000);
 function deviceRow(a, v) {
   const owner = v.shared && a.user;
-  const info = [owner, ago(a.seen), a.device, a.version && t.version + " " + a.version].filter(Boolean).join(" · ");
-  const mobile = /android|ios|iphone|ipad|celular|phone/i.test(a.device + " " + a.name);
-  return row(mobile ? "phone" : "laptop",
-    [h("span.dot" + (a.seen && Date.now() - a.seen < 180000 ? ".on" : ""), {}), h("b", { textContent: a.name }), h("div.soft.small", { textContent: info })],
+  const info = [owner, online(a) ? t.now : ago(a.seen), a.device, a.version && t.version + " " + a.version].filter(Boolean).join(" · ");
+  const state = online(a) ? "cloud-check" : a.seen ? "wifi-off" : "cloud-off";
+  const el = row(state,
+    [h("span.dot" + (online(a) ? ".on" : ""), {}), h("b", { textContent: a.name }), h("div.soft.small", { textContent: info })],
     v.shared && v.role === "admin" ? btn(t.assign, ".plain.mini", () => ask({ title: a.name, fields: [{ id: "user", label: t.forWho, value: a.user || data.login, options: personOptions(v) }], run: ({ user }) => api("assign", { id: a.id, user }) }), "user") : null,
     btn(t.rename, ".plain.mini", () => ask({ title: t.rename, fields: [{ id: "name", label: t.person, value: a.name }], run: ({ name }) => api("rename", { id: a.id, name }) }), "edit"),
     btn(t.revoke, ".danger.mini", confirmThen(a.name, t.revokeAsk, t.revoke, () => api("revoke", { id: a.id })), "trash"));
+  const mark = el.querySelector(".who > svg");
+  mark.classList.add(online(a) ? "state-on" : a.seen ? "state-off" : "state-none");
+  return el;
 }
 function inviteRow(i, v) {
   const kind = { aberto: "open", usado: "used", expirado: "expired" }[i.status];
@@ -329,8 +341,11 @@ function memberRow(m, v) {
     self || admin ? btn(self ? t.leave : t.revoke, ".danger.mini", confirmThen(m.login, self ? t.leaveAsk : t.memberRemoveAsk, self ? t.leave : t.revoke, () => api("member-remove", { vault: v.name, login: m.login })), self ? "out" : "trash") : null);
 }
 
+let opened = false; // once per sign-in: don't leave someone looking at an empty area
 function draw() {
   $("who").textContent = data.login;
+  if (!opened && data.vaults.length && !data.vaults.some((v) => v.shared === (area === "shared"))) area = data.vaults[0].shared ? "shared" : "personal";
+  opened = true;
   const mine = data.vaults.filter((v) => v.shared === (area === "shared"));
   if (!mine.some((v) => v.name === current)) current = mine[0]?.name || "";
   sessionStorage.setItem("ts-vault", current); sessionStorage.setItem("ts-area", area);
@@ -339,7 +354,7 @@ function draw() {
   }, ...labelled(id === "shared" ? "users" : "lock", t[id] + " (" + data.vaults.filter((v) => v.shared === (id === "shared")).length + ")"))));
   $("vaults").replaceChildren(
     ...mine.map((v) => h("button.vault", { type: "button", "aria-current": String(v.name === current), onclick: () => { current = v.name; tab = "devices"; draw(); } },
-      icon("vault"), h("b", { textContent: " " + v.name }), h("span", { textContent: (v.shared ? t["r_" + v.role] + " · " : "") + count(v.files, t.file1, t.files) }))),
+      icon("vault"), h("b", { textContent: " " + v.name }), v.accesses.some(online) ? h("span.dot.on", { title: t.now }) : null, h("span", { textContent: (v.shared ? t["r_" + v.role] + " · " : "") + count(v.files, t.file1, t.files) }))),
     btn(t.newVault.replace("+ ", ""), ".ghost", newVault, "plus"));
   const v = mine.find((x) => x.name === current);
   const content = $("content");
@@ -405,6 +420,7 @@ function accountDialog() {
 
 function gate(next, keep = false) {
   mode = next;
+  opened = false;
   if (!keep) { session = ""; sessionStorage.removeItem("ts-session"); }
   $("app").hidden = true; $("gate").hidden = false;
   const m = { signin: ["signInTitle", "signInHelp", "signIn"], change: ["changeTitle", "changeHelp", "recover"], recover: ["recoverTitle", "recoverHelp", "recover"] }[mode];

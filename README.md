@@ -65,9 +65,23 @@ Open `https://your-domain/admin`. On first access use your e-mail and the tempor
 
 Read-only devices need the plugin 0.1.5 or newer.
 
-<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="The management screen: a shared vault with its members and their permissions" width="760">
+### 👥 Members and permissions
 
-The person who receives it gets a page with the steps and a QR code:
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="A shared vault with its members and their permissions" width="760">
+
+### 💻 Devices, with the same status icons as Obsidian
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin-devices.png" alt="Connected devices with a green dot, their owner, system and plugin version" width="760">
+
+### 📱 On the phone
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin-mobile.png" alt="The management screen on a phone" width="300">
+
+### 🔐 Sign in
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin-login.png" alt="The sign-in screen" width="560">
+
+### ✉️ Invitation
 
 <img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/invitation.png" alt="The invitation page with three steps and an Open in Obsidian button" width="520">
 
