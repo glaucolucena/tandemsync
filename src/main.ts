@@ -47,6 +47,7 @@ export default class TandemSyncPlugin extends Plugin {
 		this.connection = new Connection({
 			settings: this.settings,
 			getToken: () => this.getToken(),
+			allowVault: (client, vaultId) => this.allowVault(client, vaultId),
 		});
 		this.sync = new SyncEngine({
 			app: this.app,

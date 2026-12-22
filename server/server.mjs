@@ -12,6 +12,7 @@ import { loadTokens } from "./tokens.mjs";
 import { initInvites, inviteState, redeemInvite, purgeInvites } from "./invites.mjs";
 import { renderInvitePage } from "./invite-page.mjs";
 import { makeZip } from "./zip.mjs";
+import { createAdmin } from "./admin-api.mjs";
 
 const DATA = process.env.DATA_DIR ?? "./data";
 const PORT = Number(process.env.PORT ?? 8080);
@@ -223,9 +224,12 @@ const readBody = (req) => new Promise((resolve, reject) => {
   req.on("error", reject);
 });
 const json = (res, status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
-function authenticate(req, url) {
+function tokenOf(req, url) {
   const h = req.headers.authorization;
-  const tok = h?.startsWith("Bearer ") ? h.slice(7) : url.searchParams.get("token");
+  return h?.startsWith("Bearer ") ? h.slice(7) : url.searchParams.get("token");
+}
+function authenticate(req, url) {
+  const tok = tokenOf(req, url);
   const who = tok && loadTokens(TOKENS_FILE)[tok];
   return who ? { tenant: who.tenant ?? who.vault, name: who.name ?? "dispositivo" } : null;
 }
@@ -289,8 +293,21 @@ async function handlePublic(req, res, url) {
   return false;
 }
 
+const handleAdmin = createAdmin({
+  db, dataDir: DATA, tokensFile: TOKENS_FILE, publicUrl: PUBLIC_URL, password: process.env.ADMIN_PASSWORD ?? "", readBody,
+  onRevoke: () => dropRevoked(),
+});
+
+// A live connection is only checked when it opens, so close the ones whose access is gone.
+function dropRevoked() {
+  const tokens = loadTokens(TOKENS_FILE);
+  for (const set of topics.values()) for (const c of set) if (!Object.hasOwn(tokens, c.token)) c.terminate();
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
+  // Before the CORS headers: the management screen is same-origin only.
+  if (await handleAdmin(req, res, url)) return;
   // O Obsidian roda como navegador: precisa de CORS para falar com o servidor.
   res.setHeader("access-control-allow-origin", "*");
   res.setHeader("access-control-allow-headers", "authorization, content-type");
@@ -346,6 +363,7 @@ export function createServer() {
       const key = `${who.tenant}|${url.searchParams.get("topic") ?? "vault"}`;
       ws.peerKey = url.searchParams.get("peer") ?? Math.random().toString(36).slice(2);
       ws.isAlive = true; ws.on("pong", () => (ws.isAlive = true));
+      ws.token = tokenOf(req, url);
       join(key, ws);
       ws.on("message", (raw) => {
         let m; try { m = JSON.parse(raw.toString()); } catch { return; }
@@ -357,7 +375,7 @@ export function createServer() {
       ws.send(JSON.stringify({ t: "ready" }));
     });
   });
-  const beat = setInterval(() => { for (const set of topics.values()) for (const c of set) { if (!c.isAlive) c.terminate(); else { c.isAlive = false; c.ping(); } } }, 30000);
+  const beat = setInterval(() => { dropRevoked(); for (const set of topics.values()) for (const c of set) { if (!c.isAlive) c.terminate(); else { c.isAlive = false; c.ping(); } } }, 30000);
   beat.unref(); server.on("close", () => clearInterval(beat));
   return server;
 }

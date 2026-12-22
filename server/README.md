@@ -11,6 +11,22 @@ The server the TandemSync plugin talks to. A small Node program (HTTP + WebSocke
 
 Everything lives in one folder (`DATA_DIR`). Backing up that folder backs up the server.
 
+## Quick install (VPS with Docker)
+
+```
+./install.sh sync.example.com
+```
+
+It writes `.env` (with a random admin password), builds the server and starts it. When ports 80 and 443 are free it also starts Caddy, which gets the HTTPS certificate. Otherwise the server listens on `127.0.0.1:8080` and you point your own proxy at it, WebSocket included.
+
+Coolify/Traefik in another Docker network: add your proxy's network and labels to `docker-compose.yml`.
+
+Data lives in the `data` volume: `docker compose cp tandemsync:/data ./backup`.
+
+## Management screen
+
+`https://your-domain/admin` lists invitations, accesses and devices, creates invitations and revokes accesses (the device is disconnected at once). It exists only when `ADMIN_PASSWORD` has at least 12 characters. Ten wrong passwords lock that address out for 10 minutes. It relies on your proxy setting `X-Forwarded-For`, and must only be reached over HTTPS.
+
 ## Run with Docker
 
 ```
@@ -39,6 +55,7 @@ sync.example.com {
 | Variable | Purpose | Default |
 |---|---|---|
 | `PUBLIC_URL` | Public address of the server (links and invitations) | empty (invitations off) |
+| `ADMIN_PASSWORD` | Turns on the management screen at `/admin` (12 characters or more) | empty (off) |
 | `DATA_DIR` | Database, attachments and tokens | `./data` |
 | `PORT` | Listening port | `8080` |
 | `TOKENS_FILE` | Accesses file | `$DATA_DIR/tokens.json` |
@@ -75,7 +92,7 @@ The real token **never appears in the page or the QR code**: it is created at re
 
 - A token sees **only its own vault**.
 - `tokens.json` is written with mode 600; keep the data folder readable only by its owner.
-- Every request needs `Authorization: Bearer <token>`, except invitation pages and the plugin download.
+- Every request needs `Authorization: Bearer <token>`, except invitation pages, the plugin download and the `/admin` page itself (its actions need the admin password).
 - Do not expose port 8080 directly: always use the HTTPS proxy.
 - Whoever administers the server can read the notes stored on it. If that matters, host it yourself.
 

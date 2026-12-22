@@ -2,46 +2,66 @@
 
 Sync your Obsidian vault in real time with **your own server**. Edit the same note on two devices at once and watch the changes appear as you type, with a coloured cursor for each person.
 
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/live-editing.png" alt="Two devices editing the same note, each seeing the other's cursor" width="900">
+
 ## What it does
 
-- **Live editing.** Open the same note on two devices and type on either. Changes show up right away, with cursors and a badge for who else is in the note.
-- **Real-time sync.** Every change is sent to your server and pushed to your other devices within a second or two.
-- **Works offline.** Edits made without a connection are kept and uploaded when you are back online, including deletes and renames. On phones it reconnects when the app comes back.
-- **Never loses a version.** If a note changed on two devices before they could sync, the changes are merged line by line; when that is not possible both versions are kept.
-- **Version history and restore.** Older versions of each note are kept on the server. Preview one and restore it, or bring back a deleted note.
-- **Attachments.** Images, PDFs and other files sync too.
-- **One code to connect.** Paste one link or code and you are connected. No account form, no database to set up.
-- **Status at a glance.** A coloured icon in the status bar and the sidebar: green synced, cyan live with someone, blue syncing, yellow connecting, orange offline, red error.
+- **Live editing** with a coloured cursor and a badge for each person in the note.
+- **Real-time sync** of notes, images, PDFs and other files.
+- **Works offline.** Edits, deletes and renames are uploaded when you are back online.
+- **Keeps your versions.** Conflicting changes are merged line by line, or both are kept.
+- **Version history** with preview and restore, including deleted notes.
+- **Stops two vaults from being mixed up** by mistake.
+- **One link to connect.** No account form, no database to set up.
+- **Your own server**, with a web screen to invite and remove devices.
+
+### Version history
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/version-history.png" alt="Older versions of a note with a preview and a restore button" width="760">
+
+### Connect with one code, see the status
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/settings.png" alt="The plugin settings showing the connection status and the connection code field" width="760">
+
+### A guard against uploading the wrong vault
+
+The first time a folder connects to a vault, TandemSync compares the two. If they don't match, nothing is uploaded or downloaded until you choose.
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/different-vault.png" alt="A warning offering to cancel, replace the local files or merge" width="760">
 
 ## Install
 
-- **From the community list** (once accepted): *Settings → Community plugins → Browse → TandemSync*.
-- **Beta, on desktop and phone, with BRAT**: install the BRAT plugin, choose *Add beta plugin* and paste `glaucolucena/tandemsync`.
-- **By hand**: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/glaucolucena/tandemsync/releases/latest) into `<your vault>/.obsidian/plugins/tandemsync/` and enable the plugin.
+1. **Run the server** on a VPS (see below).
+2. In Obsidian: *Settings → Community plugins → Browse → TandemSync*, install and enable.
+3. **Invite your devices** from the management screen.
 
 ## Network use and privacy
 
 TandemSync sends your notes, attachments and file names to **the server you configure**, over HTTPS and WebSocket. It does not talk to any other service and has no telemetry or ads. The connection token is kept in Obsidian's secret storage (on Linux systems without a keyring, Obsidian stores it unencrypted and warns you). Whoever runs the server can read what is stored on it, so use your own or one you trust. Nothing is uploaded until you connect a device with a connection code.
 
-## Connect a device
+## Run your server
 
-1. Install TandemSync in Obsidian and turn it on.
-2. Open *Settings → TandemSync* and paste the **connection code** you were given (or click the `obsidian://tandemsync?...` link).
-3. Press **Connect**. The first sync brings the vault down, or sends it up if the server is empty.
-
-For a second device, start from an empty folder so it downloads everything from the server instead of merging two separate copies.
-
-## Running the server
-
-The server lives in [`server/`](server): a small Node program (HTTP + WebSocket + SQLite, one dependency) that runs well in a container.
+You need a VPS with Docker and a domain (or subdomain) pointing to it.
 
 ```
-node admin.mjs add my-vault "Anna laptop"     # prints the connection link
-node admin.mjs list
-node admin.mjs revoke "Anna laptop"
+git clone https://github.com/glaucolucena/tandemsync.git
+cd tandemsync/server
+./install.sh sync.example.com
 ```
 
-Put it behind HTTPS (a reverse proxy such as Traefik or Caddy) so phones can reach it.
+The script sets up the server, HTTPS with [Caddy](https://caddyserver.com) and the management screen, and prints its address and password. To update later: `git pull && ./install.sh`. If you already run a reverse proxy (Traefik, Nginx, Coolify), see the [server guide](https://github.com/glaucolucena/tandemsync/blob/main/server/README.md).
+
+## Invite and remove devices
+
+Open `https://your-domain/admin`. Create an invitation, send it by WhatsApp or e-mail, and revoke an access when a device is lost.
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="The management screen with invitations, accesses and devices" width="760">
+
+The person who receives it gets a page with the steps and a QR code:
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/invitation.png" alt="The invitation page with three steps and an Open in Obsidian button" width="520">
+
+For a second device, start from an empty vault so it downloads everything from the server.
 
 ## Building from source
 

@@ -13,7 +13,7 @@ export interface ConnectionHost {
 	settings: { serverUrl: string };
 	getToken(): string;
 	/** Asked before going online. False keeps everything stopped. */
-	allowVault?(client: RemoteClient, vaultId: string): Promise<boolean>;
+	allowVault(client: RemoteClient, vaultId: string): Promise<boolean>;
 }
 
 const RETRY_STEPS_MS = [3000, 10000, 30000, 60000, 120000];
@@ -111,7 +111,7 @@ export class Connection {
 				this.teardownClient();
 				return false;
 			}
-			const allowed = (await this.host.allowVault?.(client, who.tenant)) ?? true;
+			const allowed = await this.host.allowVault(client, who.tenant);
 			if (this._disposed || this.client !== client) return false;
 			if (!allowed) {
 				this.refused = access;

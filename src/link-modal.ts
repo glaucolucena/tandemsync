@@ -8,8 +8,15 @@ export interface LinkQuestion {
 	remoteCount: number;
 }
 
+// Only one question at a time: an older one is closed, which counts as "cancel".
+let current: Modal | null = null;
+
 export function askLink(app: App, q: LinkQuestion): Promise<LinkChoice> {
-	return new Promise((resolve) => new LinkModal(app, q, resolve).open());
+	current?.close();
+	return new Promise((resolve) => {
+		current = new LinkModal(app, q, resolve);
+		current.open();
+	});
 }
 
 function texts(q: LinkQuestion, pt: boolean) {
