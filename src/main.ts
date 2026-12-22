@@ -1,3 +1,7 @@
+import { sameVault, LinkFile } from "./link-guard";
+import { askLink } from "./link-modal";
+import { DB_TABLE } from "./schema";
+import type { RemoteClient } from "./remote";
 import { Menu, Notice, Plugin, TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
 import {
 	DEFAULT_SETTINGS,
@@ -103,6 +107,55 @@ export default class TandemSyncPlugin extends Plugin {
 		await this.sync.loadState();
 		if (this.unloaded) return;
 		if (this.isConfigured()) await this.connection.connect();
+	}
+
+	async allowVault(client: RemoteClient, vaultId: string): Promise<boolean> {
+		const key = `${this.settings.serverUrl.replace(/\/+$/, "")}|${vaultId}`;
+		const linked = this.settings.linkedVault;
+		if (linked === key) return true;
+		// Devices that were already syncing before this check existed.
+		const already = !linked && this.settings.vaultId === vaultId && this.settings.lastSyncTime > 0;
+		let replace: TFile[] = [];
+		if (!already) {
+			const remote: LinkFile[] = [];
+			for (let from = 0; ; from += 500) {
+				const { data, error } = await client
+					.from(DB_TABLE)
+					.select("path,content,size,deleted")
+					.eq("vault_id", vaultId)
+					.order("id")
+					.range(from, from + 499);
+				if (error) throw new Error(error.message);
+				const page = (data ?? []) as (LinkFile & { deleted: boolean })[];
+				remote.push(...page.filter((r) => !r.deleted));
+				if (page.length < 500) break;
+			}
+			const files = this.app.vault.getFiles().filter((f) => !this.sync.shouldSkip(f.path));
+			const local = files.map((f) => ({ path: f.path, size: f.stat.size, read: () => this.app.vault.cachedRead(f) }));
+			if (!(await sameVault(local, remote, linked !== ""))) {
+				const choice = await askLink(this.app, {
+					folder: this.app.vault.getName(),
+					vault: vaultId,
+					localCount: files.length,
+					remoteCount: remote.length,
+				});
+				if (choice === "cancel") return false;
+				if (choice === "replace") replace = files;
+			}
+		}
+		// The code may have been swapped while the question was on screen.
+		if (this.unloaded || this.connection.client !== client) return false;
+		for (const file of replace) await this.app.vault.trash(file, false);
+		this.settings.vaultId = vaultId;
+		this.settings.linkedVault = key;
+		await this.saveSettings();
+		await this.sync.loadState();
+		if (!already) {
+			// Nothing from before may be read as "deleted here".
+			this.sync.discardPending();
+			await this.sync.forgetState();
+		}
+		return true;
 	}
 
 	isConfigured(): boolean {

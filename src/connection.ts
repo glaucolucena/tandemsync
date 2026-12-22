@@ -12,6 +12,8 @@ export type ConnectionState =
 export interface ConnectionHost {
 	settings: { serverUrl: string };
 	getToken(): string;
+	/** Asked before going online. False keeps everything stopped. */
+	allowVault?(client: RemoteClient, vaultId: string): Promise<boolean>;
 }
 
 const RETRY_STEPS_MS = [3000, 10000, 30000, 60000, 120000];
@@ -35,6 +37,8 @@ export class Connection {
 	private retryStep = 0;
 	private connecting: Promise<boolean> | null = null;
 	private _disposed = false;
+	// Connection the user turned down; only asked again when they connect by hand.
+	private refused = "";
 
 	constructor(private host: ConnectionHost) {}
 
@@ -90,6 +94,9 @@ export class Connection {
 			return false;
 		}
 
+		const access = `${serverUrl}|${token}`;
+		if (!interactive && this.refused === access) return false;
+		this.refused = "";
 		this.setState("connecting");
 
 		if (!this.client || this.client.baseUrl !== serverUrl.replace(/\/+$/, "") || this.client.token !== token) {
@@ -102,6 +109,13 @@ export class Connection {
 			const who = await client.whoami();
 			if (this._disposed || this.client !== client) {
 				this.teardownClient();
+				return false;
+			}
+			const allowed = (await this.host.allowVault?.(client, who.tenant)) ?? true;
+			if (this._disposed || this.client !== client) return false;
+			if (!allowed) {
+				this.refused = access;
+				this.setState("error", "Not linked: this folder and that vault don't match");
 				return false;
 			}
 			this.userId = who.tenant;

@@ -1598,6 +1598,11 @@ export class SyncEngine {
 		if (error) throw new Error(error.message);
 	}
 
+	/** Drops local changes waiting to upload, without touching the server. */
+	discardPending(): void {
+		this.queue.clear();
+	}
+
 	async forgetState(): Promise<void> {
 		this.state.reset();
 		await this.state.flush();

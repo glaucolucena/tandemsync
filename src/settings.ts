@@ -21,6 +21,8 @@ export interface TandemSyncSettings {
 	showPresence: boolean;
 	showRibbonIcon: boolean;
 	lastSyncTime: number;
+	/** Server and vault this folder belongs to. Survives "Forget this connection". */
+	linkedVault: string;
 }
 
 export const DEFAULT_SETTINGS: TandemSyncSettings = {
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: TandemSyncSettings = {
 	showPresence: true,
 	showRibbonIcon: true,
 	lastSyncTime: 0,
+	linkedVault: "",
 };
 
 export const TOKEN_SECRET_ID = "tandemsync-token";
