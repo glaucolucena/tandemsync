@@ -50,6 +50,6 @@ url="$(sed -n 's/^PUBLIC_URL=//p' .env)"
 echo "TandemSync is running."
 echo "  Management screen: $url/admin"
 if [ -n "${new:-}" ]; then
-  echo "  Admin password:    $(sed -n 's/^ADMIN_PASSWORD=//p' .env)"
+  echo "  Temporary password (sign in with your e-mail): $(sed -n 's/^ADMIN_PASSWORD=//p' .env)"
 fi
 echo "  The password is also in $(pwd)/.env"

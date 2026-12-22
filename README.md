@@ -51,11 +51,11 @@ cd tandemsync/server
 
 The script sets up the server, HTTPS with [Caddy](https://caddyserver.com) and the management screen, and prints its address and password. To update later: `git pull && ./install.sh`. If you already run a reverse proxy (Traefik, Nginx, Coolify), see the [server guide](https://github.com/glaucolucena/tandemsync/blob/main/server/README.md).
 
-## Invite and remove devices
+## Manage vaults and devices
 
-Open `https://your-domain/admin`. Create an invitation, send it by WhatsApp or e-mail, and revoke an access when a device is lost.
+Open `https://your-domain/admin`. On first access use your e-mail and the temporary password shown by the installer, then choose your own. Create a vault, connect devices with single-use invitations, edit or remove them, and add other people to help manage the server.
 
-<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="The management screen with invitations, accesses and devices" width="760">
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="The management screen with a vault selected and the steps to connect a device" width="760">
 
 The person who receives it gets a page with the steps and a QR code:
 

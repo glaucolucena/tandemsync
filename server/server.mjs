@@ -13,6 +13,7 @@ import { initInvites, inviteState, redeemInvite, purgeInvites } from "./invites.
 import { renderInvitePage } from "./invite-page.mjs";
 import { makeZip } from "./zip.mjs";
 import { createAdmin } from "./admin-api.mjs";
+import { touchAccess, noteDevice } from "./accounts.mjs";
 
 const DATA = process.env.DATA_DIR ?? "./data";
 const PORT = Number(process.env.PORT ?? 8080);
@@ -231,7 +232,9 @@ function tokenOf(req, url) {
 function authenticate(req, url) {
   const tok = tokenOf(req, url);
   const who = tok && loadTokens(TOKENS_FILE)[tok];
-  return who ? { tenant: who.tenant ?? who.vault, name: who.name ?? "dispositivo" } : null;
+  if (!who) return null;
+  touchAccess(db, tok);
+  return { tenant: who.tenant ?? who.vault, name: who.name ?? "dispositivo", token: tok };
 }
 
 // ---- páginas e rotas públicas (convite e download do plugin), sem token ----
@@ -294,7 +297,7 @@ async function handlePublic(req, res, url) {
 }
 
 const handleAdmin = createAdmin({
-  db, dataDir: DATA, tokensFile: TOKENS_FILE, publicUrl: PUBLIC_URL, password: process.env.ADMIN_PASSWORD ?? "", readBody,
+  db, tokensFile: TOKENS_FILE, publicUrl: PUBLIC_URL, password: process.env.ADMIN_PASSWORD ?? "", readBody,
   onRevoke: () => dropRevoked(),
 });
 
@@ -345,7 +348,7 @@ async function handle(req, res) {
     }
     if (key) {
       const file = blobPath(tenant, key);
-      if (req.method === "PUT") { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, await readBody(req)); return json(res, 200, { ok: true }); }
+      if (req.method === "PUT") { fs.mkdirSync(path.dirname(file), { recursive: true }); const body = await readBody(req); fs.writeFileSync(file, body); if (/(^|\/)\.tandemsync-devices\/[^/]+\.json$/.test(key)) noteDevice(db, who.token, body); return json(res, 200, { ok: true }); }
       if (req.method === "GET") { if (!fs.existsSync(file)) return json(res, 404, { error: "não encontrado" }); res.writeHead(200, { "content-type": "application/octet-stream" }); return fs.createReadStream(file).pipe(res); }
     }
   }

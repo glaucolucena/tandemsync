@@ -58,9 +58,23 @@ export function listInvites(db, now = Date.now()) {
     code: formatCode(r.code), tenant: r.tenant, name: r.name,
     status: r.redeemed_at ? "usado" : now > r.expires_at ? "expirado" : "aberto",
     expires: new Date(r.expires_at).toISOString().slice(0, 10),
+    expiresAt: r.expires_at,
   }));
 }
 
 export function deleteInvite(db, rawCode) {
   return db.prepare("DELETE FROM invites WHERE code=?").run(normalizeCode(rawCode)).changes > 0;
+}
+
+/** Renames an invitation and, with days, gives it a new deadline. A used one can only be renamed. */
+export function updateInvite(db, rawCode, { name, days = null, now = Date.now() }) {
+  const code = normalizeCode(rawCode);
+  const changed = db.prepare("UPDATE invites SET name=? WHERE code=?").run(name, code).changes > 0;
+  if (changed && days) db.prepare("UPDATE invites SET expires_at=? WHERE code=? AND redeemed_at IS NULL").run(now + days * 86400000, code);
+  return changed;
+}
+
+/** Removes a vault's used and expired invitations. */
+export function cleanInvites(db, tenant, now = Date.now()) {
+  return db.prepare("DELETE FROM invites WHERE tenant=? AND (redeemed_at IS NOT NULL OR expires_at<?)").run(tenant, now).changes;
 }

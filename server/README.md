@@ -25,7 +25,13 @@ Data lives in the `data` volume: `docker compose cp tandemsync:/data ./backup`.
 
 ## Management screen
 
-`https://your-domain/admin` lists invitations, accesses and devices, creates invitations and revokes accesses (the device is disconnected at once). It exists only when `ADMIN_PASSWORD` has at least 12 characters. Ten wrong passwords lock that address out for 10 minutes. It relies on your proxy setting `X-Forwarded-For`, and must only be reached over HTTPS.
+`https://your-domain/admin` is where you create vaults, connect devices and manage invitations. It exists only when `ADMIN_PASSWORD` has at least 12 characters.
+
+- **First access:** your e-mail and `ADMIN_PASSWORD` as the temporary password. You choose your own right away.
+- **Other people:** add their e-mail under *Account*; the screen gives a temporary password to send them. There is no open sign-up.
+- **Forgot the password:** *I forgot my password* asks for `ADMIN_PASSWORD`.
+
+Everyone with an account manages the whole server. Ten wrong passwords lock that address out for 10 minutes. It relies on your proxy setting `X-Forwarded-For`, and must only be reached over HTTPS.
 
 ## Run with Docker
 
@@ -92,7 +98,7 @@ The real token **never appears in the page or the QR code**: it is created at re
 
 - A token sees **only its own vault**.
 - `tokens.json` is written with mode 600; keep the data folder readable only by its owner.
-- Every request needs `Authorization: Bearer <token>`, except invitation pages, the plugin download and the `/admin` page itself (its actions need the admin password).
+- Every request needs `Authorization: Bearer <token>`, except invitation pages, the plugin download and the `/admin` page itself (its actions need a signed-in account).
 - Do not expose port 8080 directly: always use the HTTPS proxy.
 - Whoever administers the server can read the notes stored on it. If that matters, host it yourself.
 
