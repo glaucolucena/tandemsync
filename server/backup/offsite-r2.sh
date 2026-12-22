@@ -14,6 +14,7 @@ setup() {
   read -rp "Bucket name: " bucket
   read -rp "Access Key ID: " key
   read -rsp "Secret Access Key: " secret; echo
+  [ "$account" != "$key" ] || { echo "The Account ID and the Access Key ID are different things. The Account ID is in the dashboard address: dash.cloudflare.com/<account-id>/r2"; exit 1; }
   read -rsp "Encryption password (keep it in your password manager, without it the backup is unreadable): " pass; echo
   read -rsp "Repeat it: " again; echo
   [ "$pass" = "$again" ] && [ ${#pass} -ge 12 ] || { echo "passwords differ or are shorter than 12 characters"; exit 1; }
