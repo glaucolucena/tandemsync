@@ -16,6 +16,6 @@
 
 ## 🔭 Later
 - 📘 Step-by-step guides for people who are invited
-- 🚀 Installation guide tested on a clean VPS, including automatic HTTPS
+- 🚀 One-command install and guide: confirm automatic HTTPS on a new public VPS
 - 🔏 End-to-end encryption (needs its own design: it affects live editing, history and restore)
 - 🆓 Free hosting option for people without a VPS

@@ -41,15 +41,15 @@ TandemSync sends your notes, attachments and file names to **the server you conf
 
 ## Run your server
 
-You need a VPS with Docker and a domain (or subdomain) pointing to it.
+On a VPS with Ubuntu or Debian, with a domain (or subdomain) pointing to it:
 
 ```
-git clone https://github.com/glaucolucena/tandemsync.git
-cd tandemsync/server
-./install.sh sync.example.com
+curl -fsSL https://raw.githubusercontent.com/glaucolucena/tandemsync/main/server/get.sh | sudo bash -s -- sync.example.com
 ```
 
-The script sets up the server, HTTPS with [Caddy](https://caddyserver.com) and the management screen, and prints its address and password. To update later: `git pull && ./install.sh`. If you already run a reverse proxy (Traefik, Nginx, Coolify), see the [server guide](https://github.com/glaucolucena/tandemsync/blob/main/server/README.md).
+It installs Docker if needed, the server, HTTPS with [Caddy](https://caddyserver.com) and the management screen, and prints its address and password. Run it again to update.
+
+📘 Step-by-step guide: **[English](docs/INSTALL.md)** · **[Português](docs/INSTALAR.pt-BR.md)**
 
 ## 🖥️ Manage vaults and people
 

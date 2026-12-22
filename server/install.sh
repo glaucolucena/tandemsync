@@ -17,10 +17,16 @@ if [ ! -f .env ]; then
   domain="${domain#http://}"; domain="${domain#https://}"; domain="${domain%/}"
   [[ "$domain" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || fail "\"$domain\" does not look like a domain."
 
+  getent ahosts "$domain" >/dev/null 2>&1 || echo "warning: $domain does not resolve yet. Create the DNS record pointing to this server."
+
+  used() { command -v ss >/dev/null && ss -ltnH 2>/dev/null | awk '{print $4}' | grep -Eq "(:|\])$1\$"; }
+  port=8080
+  while used "$port"; do port=$((port + 1)); done
+
   profile=https
-  if command -v ss >/dev/null && ss -ltnH 2>/dev/null | awk '{print $4}' | grep -Eq '(:|\])(80|443)$'; then
+  if used 80 || used 443; then
     echo "Ports 80 or 443 are already in use, so another web server is running."
-    echo "TandemSync will listen on 127.0.0.1:8080; point that server at it (WebSocket included)."
+    echo "TandemSync will listen on 127.0.0.1:$port; point that server at it (WebSocket included)."
     profile=
   fi
 
@@ -30,7 +36,7 @@ PUBLIC_URL=https://$domain
 DOMAIN=$domain
 ADMIN_PASSWORD=$password
 COMPOSE_PROFILES=$profile
-PORT=8080
+PORT=$port
 EOF
   )
   new=1
@@ -48,6 +54,20 @@ echo
 
 url="$(sed -n 's/^PUBLIC_URL=//p' .env)"
 echo "TandemSync is running."
+if grep -q '^COMPOSE_PROFILES=https' .env && command -v curl >/dev/null; then
+  echo -n "Checking HTTPS (the first certificate can take a minute)"
+  for _ in $(seq 30); do
+    if curl -fsS --max-time 5 "$url/health" >/dev/null 2>&1; then https=1; break; fi
+    echo -n .; sleep 2
+  done
+  echo
+  if [ -n "${https:-}" ]; then
+    echo "  HTTPS is working."
+  else
+    echo "  warning: $url did not answer yet. Check that the domain points to this server,"
+    echo "  that ports 80 and 443 are open in the provider's firewall, and: docker compose logs caddy"
+  fi
+fi
 echo "  Management screen: $url/admin"
 if [ -n "${new:-}" ]; then
   echo "  Temporary password (sign in with your e-mail): $(sed -n 's/^ADMIN_PASSWORD=//p' .env)"

@@ -11,11 +11,13 @@ The server the TandemSync plugin talks to. A small Node program (HTTP + WebSocke
 
 Everything lives in one folder (`DATA_DIR`). Backing up that folder backs up the server.
 
-## Quick install (VPS with Docker)
+## Quick install (VPS)
 
 ```
-./install.sh sync.example.com
+curl -fsSL https://raw.githubusercontent.com/glaucolucena/tandemsync/main/server/get.sh | sudo bash -s -- sync.example.com
 ```
+
+Full guide: [English](../docs/INSTALL.md) · [Português](../docs/INSTALAR.pt-BR.md). From a clone of the repository, `./install.sh sync.example.com` does the same without installing Docker.
 
 It writes `.env` (with a random admin password), builds the server and starts it. When ports 80 and 443 are free it also starts Caddy, which gets the HTTPS certificate. Otherwise the server listens on `127.0.0.1:8080` and you point your own proxy at it, WebSocket included.
 
