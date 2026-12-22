@@ -40,11 +40,11 @@ export class RemoteClient {
 		return { authorization: `Bearer ${this.token}`, ...extra };
 	}
 
-	async whoami(): Promise<{ tenant: string; name: string }> {
+	async whoami(): Promise<{ tenant: string; name: string; readOnly?: boolean }> {
 		const res = await fetch(`${this.baseUrl}/v1/whoami`, { headers: this.headers() });
 		if (res.status === 401) throw Object.assign(new Error("invalid token"), { status: 401, code: "unauthorized" });
 		if (!res.ok) throw new Error(`server answered ${res.status}`);
-		return (await res.json()) as { tenant: string; name: string };
+		return (await res.json()) as { tenant: string; name: string; readOnly?: boolean };
 	}
 
 	from(table: string): RemoteQuery {

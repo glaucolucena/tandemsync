@@ -16,10 +16,11 @@ export function initInvites(db) {
 export const normalizeCode = (s) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const formatCode = (c) => c.match(/.{1,4}/g).join("-");
 
-export function createInvite(db, { tenant, name, days = DEFAULT_DAYS, now = Date.now() }) {
+export function createInvite(db, { tenant, name, days = DEFAULT_DAYS, user = null, now = Date.now() }) {
   let code = "";
   for (let i = 0; i < 12; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)];
   db.prepare("INSERT INTO invites(code,tenant,name,created_at,expires_at) VALUES(?,?,?,?,?)").run(code, tenant, name, now, now + days * 86400000);
+  if (user) db.prepare("UPDATE invites SET user=? WHERE code=?").run(user, code);
   return formatCode(code);
 }
 
@@ -42,7 +43,7 @@ export function redeemInvite(db, rawCode, { tokensFile, now = Date.now() }) {
   let name = row.name, n = 2;
   while (taken.has(name.toLowerCase())) name = `${row.name} (${n++})`;
   const token = crypto.randomBytes(24).toString("hex");
-  tokens[token] = { tenant: row.tenant, name };
+  tokens[token] = { tenant: row.tenant, name, ...(row.user ? { user: row.user } : {}) };
   saveTokens(tokensFile, tokens);
   db.prepare("UPDATE invites SET redeemed_at=?, token=? WHERE code=?").run(now, token, row.code);
   return { ok: true, token, tenant: row.tenant, name };
@@ -59,6 +60,7 @@ export function listInvites(db, now = Date.now()) {
     status: r.redeemed_at ? "usado" : now > r.expires_at ? "expirado" : "aberto",
     expires: new Date(r.expires_at).toISOString().slice(0, 10),
     expiresAt: r.expires_at,
+    user: r.user ?? "",
   }));
 }
 

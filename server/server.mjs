@@ -13,7 +13,8 @@ import { initInvites, inviteState, redeemInvite, purgeInvites } from "./invites.
 import { renderInvitePage } from "./invite-page.mjs";
 import { makeZip } from "./zip.mjs";
 import { createAdmin } from "./admin-api.mjs";
-import { touchAccess, noteDevice } from "./accounts.mjs";
+import { initAccounts, touchAccess, noteDevice } from "./accounts.mjs";
+import { initRoles, deviceRole } from "./roles.mjs";
 
 const DATA = process.env.DATA_DIR ?? "./data";
 const PORT = Number(process.env.PORT ?? 8080);
@@ -42,6 +43,8 @@ CREATE TABLE IF NOT EXISTS vault_file_versions (
 CREATE INDEX IF NOT EXISTS vfv_file ON vault_file_versions(tenant, file_id, created_at DESC);
 `);
 initInvites(db);
+initAccounts(db);
+initRoles(db);
 
 const TABLES = {
   vault_files: {
@@ -233,8 +236,11 @@ function authenticate(req, url) {
   const tok = tokenOf(req, url);
   const who = tok && loadTokens(TOKENS_FILE)[tok];
   if (!who) return null;
+  const tenant = who.tenant ?? who.vault;
+  const role = deviceRole(db, tenant, who.user);
+  if (!role) return null; // its account is no longer in this vault
   touchAccess(db, tok);
-  return { tenant: who.tenant ?? who.vault, name: who.name ?? "dispositivo", token: tok };
+  return { tenant, name: who.name ?? "dispositivo", token: tok, role };
 }
 
 // ---- páginas e rotas públicas (convite e download do plugin), sem token ----
@@ -304,7 +310,11 @@ const handleAdmin = createAdmin({
 // A live connection is only checked when it opens, so close the ones whose access is gone.
 function dropRevoked() {
   const tokens = loadTokens(TOKENS_FILE);
-  for (const set of topics.values()) for (const c of set) if (!Object.hasOwn(tokens, c.token)) c.terminate();
+  for (const set of topics.values()) for (const c of set) {
+    const who = Object.hasOwn(tokens, c.token) && tokens[c.token];
+    // Gone, or its permission changed: close it and let it reconnect with the current one.
+    if (!who || deviceRole(db, who.tenant ?? who.vault, who.user) !== c.role) c.terminate();
+  }
 }
 
 async function handle(req, res) {
@@ -321,12 +331,18 @@ async function handle(req, res) {
   const who = authenticate(req, url);
   if (!who) return json(res, 401, { error: "não autorizado" });
   const { tenant } = who;
+  const readOnly = who.role === "reader";
+  const denied = () => json(res, 403, { error: "somente leitura" });
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts[0] !== "v1") return json(res, 404, { error: "não encontrado" });
 
-  if (parts[1] === "whoami") return json(res, 200, { tenant, name: who.name });
+  if (parts[1] === "whoami") return json(res, 200, { tenant, name: who.name, ...(readOnly ? { readOnly } : {}) });
   if (parts[1] === "q" && req.method === "POST") {
-    try { return json(res, 200, { data: runQuery(tenant, JSON.parse((await readBody(req)).toString("utf8"))), error: null }); }
+    try {
+      const query = JSON.parse((await readBody(req)).toString("utf8"));
+      if (readOnly && query.op !== "select") return json(res, 200, { data: null, error: { message: "read only", code: "READONLY" } });
+      return json(res, 200, { data: runQuery(tenant, query), error: null });
+    }
     catch (e) { if (e instanceof QueryError || e.code?.startsWith?.("ERR_SQLITE")) return json(res, 200, { data: null, error: { message: e.message, code: e.code ?? "SQLITE" } }); throw e; }
   }
   if (parts[1] === "blobs") {
@@ -336,6 +352,9 @@ async function handle(req, res) {
       const names = fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name) : [];
       return json(res, 200, { names });
     }
+    // A reader may only send its own device card.
+    const card = /(^|\/)\.tandemsync-devices\/[^/]+\.json$/.test(key);
+    if (readOnly && req.method !== "GET" && !(req.method === "PUT" && card)) return denied();
     if (req.method === "POST" && key === "move") {
       const { from, to } = JSON.parse((await readBody(req)).toString("utf8"));
       const dst = blobPath(tenant, to), src = blobPath(tenant, from);
@@ -348,7 +367,7 @@ async function handle(req, res) {
     }
     if (key) {
       const file = blobPath(tenant, key);
-      if (req.method === "PUT") { fs.mkdirSync(path.dirname(file), { recursive: true }); const body = await readBody(req); fs.writeFileSync(file, body); if (/(^|\/)\.tandemsync-devices\/[^/]+\.json$/.test(key)) noteDevice(db, who.token, body); return json(res, 200, { ok: true }); }
+      if (req.method === "PUT") { fs.mkdirSync(path.dirname(file), { recursive: true }); const body = await readBody(req); fs.writeFileSync(file, body); if (card) noteDevice(db, who.token, body); return json(res, 200, { ok: true }); }
       if (req.method === "GET") { if (!fs.existsSync(file)) return json(res, 404, { error: "não encontrado" }); res.writeHead(200, { "content-type": "application/octet-stream" }); return fs.createReadStream(file).pipe(res); }
     }
   }
@@ -366,10 +385,12 @@ export function createServer() {
       const key = `${who.tenant}|${url.searchParams.get("topic") ?? "vault"}`;
       ws.peerKey = url.searchParams.get("peer") ?? Math.random().toString(36).slice(2);
       ws.isAlive = true; ws.on("pong", () => (ws.isAlive = true));
-      ws.token = tokenOf(req, url);
+      ws.token = who.token;
+      ws.role = who.role;
       join(key, ws);
       ws.on("message", (raw) => {
         let m; try { m = JSON.parse(raw.toString()); } catch { return; }
+        if (m.t === "bc" && ws.role === "reader") return;
         if (m.t === "bc") fanout(key, { t: "bc", payload: m.payload }, ws);
         else if (m.t === "track") { ws.meta = m.meta; sendPresence(key); }
         else if (m.t === "untrack") { ws.meta = undefined; sendPresence(key); }

@@ -325,7 +325,7 @@ export class TandemSyncSettingTab extends PluginSettingTab {
 				case "online":
 					{
 						const vault = this.plugin.settings.vaultId || conn.userId || "?";
-						const who = conn.accessName ? ` as "${conn.accessName}"` : "";
+						const who = (conn.accessName ? ` as "${conn.accessName}"` : "") + (conn.readOnly ? " (read only)" : "");
 						text = `Connected to ${new URL(this.plugin.settings.serverUrl).host}. Vault: ${vault}${who}.`;
 					}
 					break;

@@ -476,7 +476,12 @@ export class SyncEngine {
 		return true;
 	}
 
+	private get readOnly(): boolean {
+		return this.host.connection.readOnly === true;
+	}
+
 	async pushPath(path: string, opts: { force?: boolean } = {}): Promise<void> {
+		if (this.readOnly) return;
 		const stat = await this.statLocal(path);
 		if (!stat) return;
 
@@ -632,6 +637,8 @@ export class SyncEngine {
 	}
 
 	async deleteRemote(path: string): Promise<void> {
+		// Forgetting the file brings it back on the next full sync.
+		if (this.readOnly) return this.state.delete(path);
 		const rowId = toRowId(this.settings.vaultId, path);
 		const { data, error } = await this.client
 			.from(DB_TABLE)
@@ -648,6 +655,7 @@ export class SyncEngine {
 	}
 
 	private async renameRemote(from: string, to: string): Promise<void> {
+		if (this.readOnly) return this.state.delete(from);
 		const entry = this.state.get(from);
 		if (entry && isBinary(to) && isBinary(from)) {
 			const vaultId = this.settings.vaultId;
@@ -1094,6 +1102,12 @@ export class SyncEngine {
 					remoteUpdatedAt: row ? Date.parse(row.updated_at) || 0 : 0,
 					hasEntry: entry !== undefined,
 				});
+				// A reader never deletes for others: what was removed here comes back.
+				if (this.readOnly && decision === "delete-remote") {
+					this.state.delete(path);
+					plan.push({ path, decision: "pull", row, stat });
+					continue;
+				}
 				if (decision !== "none") plan.push({ path, decision, row, stat });
 			}
 			if (this.cancelled(run)) return;
@@ -1487,6 +1501,16 @@ export class SyncEngine {
 		this.queue.clear();
 		let offline = false;
 
+		if (this.readOnly) {
+			for (const [path, op] of items) {
+				if (op.type === "delete") this.state.delete(path);
+				else if (op.type === "rename") this.state.delete(op.from);
+			}
+			this.flushing = false;
+			this.host.onActivity();
+			return;
+		}
+
 		const deletes = items.filter(([path, op]) => op.type === "delete" && this.state.get(path)).length;
 		const reviewDeletes = this.isMassDelete(deletes) || this.reviewOpen;
 		if (reviewDeletes) items = items.filter(([, op]) => op.type !== "delete");
@@ -1586,6 +1610,7 @@ export class SyncEngine {
 	}
 
 	async snapshot(path: string, content: string): Promise<void> {
+		if (this.readOnly) return;
 		const { error } = await this.client.from("vault_file_versions").insert({
 			file_id: toRowId(this.settings.vaultId, path),
 			vault_id: this.settings.vaultId,
@@ -1609,6 +1634,7 @@ export class SyncEngine {
 	}
 
 	async purgeDeleted(): Promise<number> {
+		if (this.readOnly) return 0;
 		const { data, error } = await this.client
 			.from(DB_TABLE)
 			.delete()
@@ -1622,6 +1648,7 @@ export class SyncEngine {
 	}
 
 	async wipeVault(): Promise<number> {
+		if (this.readOnly) return 0;
 		const vaultId = this.settings.vaultId;
 		const keys: string[] = [];
 		for (let from = 0; ; from += PAGE_SIZE) {

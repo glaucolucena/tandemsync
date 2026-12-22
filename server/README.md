@@ -120,3 +120,20 @@ npm test
 ```
 
 The tests start the real server on random ports and also exercise the plugin's client against it.
+
+## 👥 Permissions
+
+- A **personal** vault is seen only by its owner. A **shared** vault has members: **admin** (members and devices), **editor** (reads and writes) or **read only** (receives changes; the server refuses anything it sends).
+- A device follows the permission of the account that owns it.
+- The first account manages the other accounts. It does not get into other people's personal vaults.
+- Vaults and devices created before accounts, or with `tokens.mjs`, are personal to the first account and can write.
+- These rules apply to the screen and the API. Whoever runs the server can still read its files and database.
+
+## ☁️ Off-site backup (Cloudflare R2)
+
+`backup/offsite-r2.sh` encrypts the newest `.tar` in `/root/backups` and sends it to an R2 bucket. It does not create that archive: your own backup job does.
+
+1. In Cloudflare: **R2** → create a bucket, then **Manage API tokens** → token with *Object Read & Write* on that bucket.
+2. On the server: `./offsite-r2.sh setup`. It asks for the keys and an encryption password, sends, downloads again and compares.
+
+Keep the encryption password outside the server: without it the copies cannot be opened.

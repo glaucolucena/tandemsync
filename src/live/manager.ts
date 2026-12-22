@@ -66,7 +66,7 @@ export class LiveManager implements BindingHost, LiveHooks {
 
 	enable(): void {
 		const { connection, settings } = this.host;
-		if (!connection.ready || !settings.liveEditing || !settings.vaultId) return;
+		if (!connection.ready || connection.readOnly || !settings.liveEditing || !settings.vaultId) return;
 		this.enabled = true;
 		const deviceId = settings.deviceId;
 		this.me = {

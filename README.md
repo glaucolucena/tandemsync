@@ -51,11 +51,21 @@ cd tandemsync/server
 
 The script sets up the server, HTTPS with [Caddy](https://caddyserver.com) and the management screen, and prints its address and password. To update later: `git pull && ./install.sh`. If you already run a reverse proxy (Traefik, Nginx, Coolify), see the [server guide](https://github.com/glaucolucena/tandemsync/blob/main/server/README.md).
 
-## Manage vaults and devices
+## 🖥️ Manage vaults and people
 
-Open `https://your-domain/admin`. On first access use your e-mail and the temporary password shown by the installer, then choose your own. Create a vault, connect devices with single-use invitations, edit or remove them, and add other people to help manage the server.
+Open `https://your-domain/admin`. On first access use your e-mail and the temporary password shown by the installer, then choose your own. It works on computers and phones.
 
-<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="The management screen with a vault selected and the steps to connect a device" width="760">
+| | |
+|---|---|
+| 🔒 **Personal vaults** | Only their owner sees them |
+| 👥 **Shared vaults** | Each member is an **admin**, **editor** or **read only** |
+| 💻 **Devices** | Connect with a single-use invitation, rename or remove |
+| ✉️ **Invitations** | Send by link, WhatsApp, e-mail or QR code; edit or delete |
+| 🔑 **Accounts** | No open sign-up: people are added with a temporary password |
+
+Read-only devices need the plugin 0.1.5 or newer.
+
+<img src="https://raw.githubusercontent.com/glaucolucena/tandemsync/main/docs/images/admin.png" alt="The management screen: a shared vault with its members and their permissions" width="760">
 
 The person who receives it gets a page with the steps and a QR code:
 
@@ -74,3 +84,7 @@ npm test
 ## Licence
 
 MIT. See [LICENSE](LICENSE). Parts of this code come from an earlier open-source Obsidian sync plugin; its copyright notice is kept in the licence file, as the MIT licence requires.
+
+## 🗺️ Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for what comes next.

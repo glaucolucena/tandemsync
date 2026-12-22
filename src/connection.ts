@@ -29,6 +29,8 @@ export class Connection {
 	userId: string | null = null;
 	/** Name the server gave this access (the person or device), shown in settings. */
 	accessName = "";
+	/** This access only receives changes: the server refuses what it sends. */
+	readOnly = false;
 	state: ConnectionState = "signed-out";
 	lastError = "";
 
@@ -120,9 +122,10 @@ export class Connection {
 			}
 			this.userId = who.tenant;
 			this.accessName = who.name;
+			this.readOnly = who.readOnly === true;
 			this.retryStep = 0;
 			this.setState("online");
-			if (interactive) new Notice("Sync: connected");
+			if (interactive) new Notice(this.readOnly ? "Sync: connected, read only. Your changes here are not sent." : "Sync: connected");
 			return true;
 		} catch (err) {
 			if (this._disposed || this.client !== client) {
@@ -166,7 +169,8 @@ export class Connection {
 		}
 		if (this.state !== "online") return;
 		try {
-			await client.whoami();
+			// the permission may have been changed on the server since we connected
+			this.readOnly = (await client.whoami()).readOnly === true;
 		} catch (err) {
 			if (this._disposed) return;
 			if (isNetworkError(err)) this.markOffline();
