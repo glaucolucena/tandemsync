@@ -320,12 +320,14 @@ function dropRevoked() {
 }
 
 const mcp = process.env.MCP_ENABLED === "1"
-  ? createMcp({ db, tokensFile: process.env.MCP_TOKENS_FILE ?? path.join(DATA, "mcp-tokens.json") })
+  ? createMcp({ db, tokensFile: process.env.MCP_TOKENS_FILE ?? path.join(DATA, "mcp-tokens.json"),
+      // Same path as a plugin insert, so connected devices are told at once.
+      insertNote: (tenant, values) => runQuery(tenant, { op: "insert", table: "vault_files", values }) })
   : null;
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
-  // Read-only AI access, off by default. Before the CORS headers: no browser page needs it.
+  // AI access, off by default. Before the CORS headers: no browser page needs it.
   if (mcp && url.pathname === "/mcp") return mcp(req, res);
   // Before the CORS headers: the management screen is same-origin only.
   if (await handleAdmin(req, res, url)) return;

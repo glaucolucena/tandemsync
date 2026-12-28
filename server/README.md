@@ -140,13 +140,14 @@ The tests start the real server on random ports and also exercise the plugin's c
 
 Keep the encryption password outside the server: without it the copies cannot be opened.
 
-## Read-only access for AI clients (MCP)
+## Access for AI clients (MCP)
 
-Off by default. With `MCP_ENABLED=1` the server answers on `POST /mcp` with three tools: list, search and read notes. Nothing can be written.
+Off by default. With `MCP_ENABLED=1` the server answers on `POST /mcp` with three tools: list, search and read notes. A token can also be allowed to create new notes in one folder; nothing is ever changed or deleted.
 
 ```bash
 # token for one vault (tenant), limited to some folders; shown only once
 node mcp-token.mjs create <tenant> claude --folders 00_cerebro --exclude 00_cerebro/06_memoria-claude
+node mcp-token.mjs set-write claude 00_cerebro/entrada-web   # optional
 node mcp-token.mjs list
 node mcp-token.mjs revoke claude
 ```

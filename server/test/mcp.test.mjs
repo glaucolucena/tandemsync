@@ -67,6 +67,23 @@ test("long notes come in parts", async () => {
   assert.equal((await text("ler_nota", { caminho: "cerebro/longa.md", inicio: 60000 })).length, 10_000);
 });
 
+test("a note can only be created, new, in the write folder", async () => {
+  assert.equal((await rpc("tools/call", { name: "criar_nota", arguments: { nome: "a", conteudo: "b" } })).error.code, -32602);
+  assert.throws(() => cli("set-write", "claude", "pessoal"));
+  assert.throws(() => cli("set-write", "claude", "cerebro/memoria"));
+  cli("set-write", "claude", "cerebro/entrada");
+  assert.equal((await rpc("tools/list")).result.tools.at(-1).name, "criar_nota");
+  assert.equal(await text("criar_nota", { nome: "Ideia nova", conteudo: "texto" }), "Nota criada: cerebro/entrada/Ideia nova.md");
+  assert.match(await text("ler_nota", { caminho: "cerebro/entrada/Ideia nova.md" }), /^---\norigem: "claude"\n.*\ntexto$/s);
+  const rows = (await (await fetch(`${base}/v1/q`, { method: "POST", headers: { authorization: "Bearer SYNC" },
+    body: JSON.stringify({ op: "select", table: "vault_files", filters: [] }) })).json()).data;
+  const row = rows.find((r) => r.path === "cerebro/entrada/Ideia nova.md");
+  assert.deepEqual([row.id, row.vault_id], ["v::cerebro__SLASH__entrada__SLASH__Ideia nova.md", "v"]);
+  for (const nome of ["ideia NOVA", "../fora", "a/b", ".oculta", "", "x".repeat(101)])
+    assert.equal((await call("criar_nota", { nome, conteudo: "c" })).isError, true, nome);
+  assert.equal((await call("criar_nota", { nome: "vazia", conteudo: " " })).isError, true);
+});
+
 test("revoking cuts access at once", async () => {
   cli("revoke", "claude");
   assert.equal((await post({})).status, 401);
