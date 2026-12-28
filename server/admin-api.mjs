@@ -7,6 +7,7 @@ import { loadTokens, saveTokens } from "./tokens.mjs";
 import { createInvite, listInvites, inviteState, updateInvite, deleteInvite, cleanInvites, DEFAULT_DAYS } from "./invites.mjs";
 import * as acc from "./accounts.mjs";
 import * as roles from "./roles.mjs";
+import { hashToken, loadMcpTokens, makeGrant, newToken, saveMcpTokens } from "./mcp.mjs";
 import { renderAdminPage } from "./admin-page.mjs";
 
 export const MIN_PASSWORD = 12;
@@ -25,7 +26,7 @@ const label = (v) => { const s = String(v ?? "").trim(); return s && s.length <=
 const validDays = (v) => { const d = Number(v); return Number.isFinite(d) && d > 0 && d <= 90 ? d : null; };
 const tenantOf = (v) => v.tenant ?? v.vault;
 
-export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, readBody, onRevoke, isOnline = () => false }) {
+export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, readBody, onRevoke, isOnline = () => false, mcpEnabled = false, mcpFile }) {
   const enabled = setupKey.length >= MIN_PASSWORD;
   if (setupKey && !enabled) console.warn(`ADMIN_PASSWORD ignored: use at least ${MIN_PASSWORD} characters`);
   const failures = new Map(); // ip -> { n, since }
@@ -85,6 +86,15 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
     return [...names].sort((a, b) => a.localeCompare(b));
   }
 
+  const topFolders = (vault) => db.prepare("SELECT DISTINCT substr(path,1,instr(path,'/')-1) f FROM vault_files WHERE tenant=? AND deleted=0 AND instr(path,'/')>0 ORDER BY f LIMIT 40")
+    .all(vault).map((r) => r.f).filter((f) => !f.startsWith("."));
+  function dropGrants(match) {
+    const grants = loadMcpTokens(mcpFile);
+    const ids = Object.keys(grants).filter((id) => match(grants[id], id));
+    for (const id of ids) delete grants[id];
+    if (ids.length) saveMcpTokens(mcpFile, grants);
+  }
+
   // Only what this account may see. Members who aren't admins see their own devices and invitations.
   function state(login) {
     const seen = new Map(db.prepare("SELECT * FROM access_seen").all().map((r) => [r.id, r]));
@@ -101,6 +111,15 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
       vaults.push({
         name, shared, role, files: size.n, bytes: size.b ?? 0,
         members: shared ? roles.membersOf(db, name) : [],
+        ...(role === "admin" ? {
+          folders: topFolders(name),
+          ai: Object.entries(loadMcpTokens(mcpFile)).filter(([, g]) => g.tenant === name).map(([id, g]) => ({
+            id, name: g.name, folders: g.folders, exclude: g.exclude ?? [], write: g.write ?? "", user: g.user ?? "",
+            // access_seen is keyed by a hash of the token, which is not the hash kept here
+            seen: seen.get(g.seenId)?.seen ?? 0,
+            active: !g.user || roles.roleOf(db, name, g.user) === "admin",
+          })),
+        } : {}),
         accesses: tokens.filter(([, v]) => tenantOf(v) === name && mine(v.user)).map(([token, v]) => {
           const id = acc.accessId(token), s = seen.get(id);
           return { id, online: isOnline(token), name: v.name ?? "", user: v.user ?? "", seen: s?.seen ?? 0, device: s?.device ?? "", version: s?.version ?? "" };
@@ -111,7 +130,7 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
         })),
       });
     }
-    return { login, owner: login === owner, ownerLogin: owner, users: login === owner ? acc.listUsers(db) : [], publicUrl, vaults };
+    return { login, owner: login === owner, ownerLogin: owner, users: login === owner ? acc.listUsers(db) : [], publicUrl, mcpEnabled, vaults };
   }
 
   const admins = (vault) => roles.membersOf(db, vault).filter((m) => m.role === "admin").map((m) => m.login);
@@ -186,6 +205,7 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
         if (!admins(vault).length) roles.setMember(db, vault, login, "admin");
       }
       db.prepare("DELETE FROM invites WHERE user=?").run(name);
+      dropGrants((g) => g.user === name);
       revokeWhere((_t, v) => v.user === name);
       return ok();
     },
@@ -222,6 +242,8 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
       db.prepare("DELETE FROM invites WHERE tenant=?").run(name);
       db.prepare("DELETE FROM members WHERE vault=?").run(name);
       db.prepare("DELETE FROM vaults WHERE name=?").run(name);
+      // A new vault with the same name must not inherit them.
+      dropGrants((g) => g.tenant === name);
       return ok();
     },
 
@@ -252,6 +274,7 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
       revokeWhere((_t, v) => tenantOf(v) === vault && v.user === who);
       db.prepare("DELETE FROM invites WHERE tenant=? AND user=?").run(vault, who);
       db.prepare("DELETE FROM members WHERE vault=? AND login=?").run(vault, who);
+      dropGrants((g) => g.tenant === vault && g.user === who);
       return ok();
     },
 
@@ -294,6 +317,28 @@ export function createAdmin({ db, tokensFile, publicUrl, password: setupKey, rea
       d.tokens[d.token].user = who;
       saveTokens(tokensFile, d.tokens);
       onRevoke();
+      return ok();
+    },
+    "ai-create": ({ vault, name, folders, exclude, write }, { login }) => {
+      if (!vaultNames().includes(vault) || !isAdmin(vault, login)) return forbidden();
+      if (!mcpEnabled) return fail(400, "mcp_off");
+      if (!publicUrl) return fail(400, "public_url");
+      if (!label(name)) return fail(400, "name");
+      const list = (v) => String(v ?? "").split(",");
+      const { grant, error } = makeGrant({ tenant: vault, name: label(name), folders: list(folders), exclude: list(exclude), write, user: login });
+      if (error) return fail(400, error);
+      const grants = loadMcpTokens(mcpFile);
+      if (Object.values(grants).some((g) => g.tenant === vault && g.name === grant.name)) return fail(409, "exists");
+      const token = newToken();
+      grants[hashToken(token)] = { ...grant, seenId: acc.accessId(token) };
+      saveMcpTokens(mcpFile, grants);
+      roles.claimVault(db, vault);
+      // The only time the token leaves the server.
+      return ok({ token, url: `${publicUrl}/mcp`, name: grant.name });
+    },
+    "ai-revoke": ({ vault, id }, { login }) => {
+      if (!isAdmin(vault, login)) return forbidden();
+      dropGrants((g, key) => key === id && g.tenant === vault);
       return ok();
     },
     revoke: ({ id }, { login }) => {

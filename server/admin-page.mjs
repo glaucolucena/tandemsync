@@ -65,6 +65,8 @@ dialog .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:18px;
 .qr { display:block; width:170px; height:170px; background:#fff; padding:10px; border-radius:10px; margin:12px auto; }
 .share { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 ol { padding-left:20px; margin:8px 0; }
+textarea { font:12px/1.5 ui-monospace, monospace; width:100%; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:8px 10px; resize:vertical; white-space:pre; }
+dialog { max-height:calc(100vh - 32px); }
 select { font:inherit; width:100%; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:10px 12px; }
 svg.i { width:1.1em; height:1.1em; vertical-align:-.18em; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 svg.i + span { margin-left:7px; }
@@ -123,7 +125,7 @@ h2 { overflow-wrap:anywhere; }
 
 <script nonce="${nonce}">
 const T = {
-  en: { personal:"Personal vaults", shared:"Shared vaults", tabMembers:"Members", r_admin:"Admin", r_editor:"Editor", r_reader:"Read only", role:"Permission", rolesHelp:"Admin: manages members and devices. Editor: reads and writes. Read only: receives changes but sends nothing. A change takes effect when the device returns to Obsidian.", addMember:"Add member", leave:"Leave", leaveAsk:"Leave this vault? Your devices stop syncing it.", memberRemoveAsk:"Remove from this vault? Their devices stop syncing it right away.", share:"Share", shareAsk:"This vault becomes a shared one. You stay as admin and choose who else gets in.", unshare:"Make personal", unshareAsk:"This vault goes back to your personal ones.", noPersonal:"No personal vault yet", noPersonalHelp:"Only you can see what is in a personal vault.", noShared:"No shared vault yet", noSharedHelp:"A shared vault has members, each with their own permission.", assign:"Owner", forWho:"For which person", you:"you", kind:"Type", k_personal:"Personal: only you", k_shared:"Shared: with other people", key:"Setup key", user:"E-mail", repeat:"Repeat the new password", temp:"Temporary password", reset:"New temporary password", resetAsk:"Create a new temporary password for this person?", tempTitle:"Temporary password", tempHelp:"Send it to the person. It is shown only now, and has to be changed at the first access.", panel:"Screen", changeTitle:"Choose your password", changeHelp:"You signed in with a temporary password. Choose yours to continue.", pass:"Password", newPass:"New password (10 characters or more)", current:"Current password",
+  en: { personal:"Personal vaults", tabAi:"AI connections", aiAdd:"New AI connection", aiName:"Which assistant", aiNameHint:"For example: Claude web, Hermes", aiFolders:"Folders it can read (comma separated, * for everything)", aiExclude:"Folders it must not see (optional)", aiWrite:"Folder where it may create notes (optional)", aiWriteHint:"Empty: read only. It never changes or deletes notes, and it can read what is in this folder.", aiAvailable:"Folders in this vault:", aiWarn:"Everything it reads is sent to the company that runs that assistant.", aiCreate:"Create connection", aiNone:"No AI connection yet.", aiOff:"AI access is off on this server. Set MCP_ENABLED=1 and restart it.", aiReads:"reads", aiNot:"not", aiWrites:"creates in", aiReadOnly:"read only", aiInactive:"paused: its author is no longer an admin", aiRevokeAsk:"Remove this connection? The assistant loses access right away.", aiReady:"Connection ready", aiReadyHelp:"Copy it now: the token is not shown again.", aiWeb:"claude.ai: add a custom connector with this address and the request header below", aiHeader:"Header Authorization", aiUrl:"Address", aiHermes:"Hermes (config.yaml)", aiClaw:"OpenClaw", aiCode:"Claude Code", e_folders:"Check the folders: at least one, and none starting with a dot.", e_write:"The write folder is inside a hidden or excluded folder.", e_mcp_off:"AI access is off on this server.", shared:"Shared vaults", tabMembers:"Members", r_admin:"Admin", r_editor:"Editor", r_reader:"Read only", role:"Permission", rolesHelp:"Admin: manages members and devices. Editor: reads and writes. Read only: receives changes but sends nothing. A change takes effect when the device returns to Obsidian.", addMember:"Add member", leave:"Leave", leaveAsk:"Leave this vault? Your devices stop syncing it.", memberRemoveAsk:"Remove from this vault? Their devices stop syncing it right away.", share:"Share", shareAsk:"This vault becomes a shared one. You stay as admin and choose who else gets in.", unshare:"Make personal", unshareAsk:"This vault goes back to your personal ones.", noPersonal:"No personal vault yet", noPersonalHelp:"Only you can see what is in a personal vault.", noShared:"No shared vault yet", noSharedHelp:"A shared vault has members, each with their own permission.", assign:"Owner", forWho:"For which person", you:"you", kind:"Type", k_personal:"Personal: only you", k_shared:"Shared: with other people", key:"Setup key", user:"E-mail", repeat:"Repeat the new password", temp:"Temporary password", reset:"New temporary password", resetAsk:"Create a new temporary password for this person?", tempTitle:"Temporary password", tempHelp:"Send it to the person. It is shown only now, and has to be changed at the first access.", panel:"Screen", changeTitle:"Choose your password", changeHelp:"You signed in with a temporary password. Choose yours to continue.", pass:"Password", newPass:"New password (10 characters or more)", current:"Current password",
     firstHelp:"First access: use your e-mail and the temporary password (ADMIN_PASSWORD in the server .env file).",
     signInTitle:"Sign in", signInHelp:"Manage your vaults and devices.", signIn:"Sign in", forgot:"I forgot my password", back:"Back to sign in",
     recoverTitle:"Recover access", recoverHelp:"Use the setup key from your server to choose a new password.", recover:"Save new password",
@@ -140,7 +142,7 @@ const T = {
     cancel:"Cancel", save:"Save", close:"Close", confirm:"Confirm",
     people:"Accounts on this server", addPerson:"Add person", remove:"Remove", removeAsk:"Delete this account? Its devices stop syncing.", changePass:"Change my password", changed:"Password changed.",
     e_credentials:"Wrong user or password.", e_key:"Wrong setup key.", e_current:"The current password is wrong.", e_login:"Type a valid e-mail.", e_same:"Choose a password different from the temporary one.", e_self:"Not on your own account.", e_short:"The password needs 10 characters or more.", e_no_user:"There is no such e-mail.", e_mismatch:"The two passwords are different.", e_exists:"That name already exists.", e_vault:"The vault name takes letters, numbers, - and _ only.", e_name:"Fill in a name (up to 60 characters).", e_days:"Days must be between 1 and 90.", e_not_empty:"This vault still has notes or devices.", e_public_url:"Set PUBLIC_URL on the server first.", e_too_many:"Too many attempts. Wait 10 minutes.", e_other:"Could not reach the server.", e_forbidden:"You don’t have permission for that.", e_last_admin:"The vault needs at least one admin.", e_members:"Remove the other members first.", e_not_member:"That person is not in this vault.", e_role:"Choose a permission." },
-  pt: { personal:"Cofre pessoal", shared:"Cofres compartilhados", tabMembers:"Membros", r_admin:"Administrador", r_editor:"Editor", r_reader:"Somente leitura", role:"Permissão", rolesHelp:"Administrador: gerencia membros e aparelhos. Editor: lê e escreve. Somente leitura: recebe as mudanças, mas não envia nada. A mudança vale quando o aparelho volta ao Obsidian.", addMember:"Adicionar membro", leave:"Sair do cofre", leaveAsk:"Sair deste cofre? Seus aparelhos param de sincronizá-lo.", memberRemoveAsk:"Remover deste cofre? Os aparelhos da pessoa param de sincronizá-lo na hora.", share:"Compartilhar", shareAsk:"Este cofre passa a ser compartilhado. Você continua como administrador e escolhe quem mais entra.", unshare:"Tornar pessoal", unshareAsk:"Este cofre volta para os seus cofres pessoais.", noPersonal:"Nenhum cofre pessoal ainda", noPersonalHelp:"Só você vê o que está em um cofre pessoal.", noShared:"Nenhum cofre compartilhado ainda", noSharedHelp:"Um cofre compartilhado tem membros, cada um com sua permissão.", assign:"Dono", forWho:"Para qual pessoa", you:"você", kind:"Tipo", k_personal:"Pessoal: só você", k_shared:"Compartilhado: com outras pessoas", key:"Chave de instalação", user:"E-mail", repeat:"Repita a nova senha", temp:"Senha temporária", reset:"Nova senha temporária", resetAsk:"Gerar uma nova senha temporária para esta pessoa?", tempTitle:"Senha temporária", tempHelp:"Envie para a pessoa. Ela só aparece agora e precisa ser trocada no primeiro acesso.", panel:"Tela", changeTitle:"Escolha sua senha", changeHelp:"Você entrou com uma senha temporária. Escolha a sua para continuar.", pass:"Senha", newPass:"Nova senha (10 caracteres ou mais)", current:"Senha atual",
+  pt: { personal:"Cofre pessoal", tabAi:"Conexões de IA", aiAdd:"Nova conexão de IA", aiName:"Qual assistente", aiNameHint:"Por exemplo: Claude web, Hermes", aiFolders:"Pastas que ela lê (separadas por vírgula, * para tudo)", aiExclude:"Pastas que ela não pode ver (opcional)", aiWrite:"Pasta onde ela pode criar notas (opcional)", aiWriteHint:"Vazio: somente leitura. Ela nunca altera nem apaga notas, e lê o que estiver nesta pasta.", aiAvailable:"Pastas neste cofre:", aiWarn:"Tudo o que ela lê é enviado à empresa dona do assistente.", aiCreate:"Criar conexão", aiNone:"Nenhuma conexão de IA ainda.", aiOff:"O acesso de IA está desligado neste servidor. Defina MCP_ENABLED=1 e reinicie.", aiReads:"lê", aiNot:"exceto", aiWrites:"cria em", aiReadOnly:"somente leitura", aiInactive:"pausada: quem criou não é mais administrador", aiRevokeAsk:"Remover esta conexão? O assistente perde o acesso na hora.", aiReady:"Conexão pronta", aiReadyHelp:"Copie agora: o token não aparece de novo.", aiWeb:"claude.ai: adicione um conector personalizado com este endereço e o cabeçalho abaixo", aiHeader:"Cabeçalho Authorization", aiUrl:"Endereço", aiHermes:"Hermes (config.yaml)", aiClaw:"OpenClaw", aiCode:"Claude Code", e_folders:"Confira as pastas: ao menos uma, e nenhuma começando com ponto.", e_write:"A pasta de escrita está numa pasta oculta ou excluída.", e_mcp_off:"O acesso de IA está desligado neste servidor.", shared:"Cofres compartilhados", tabMembers:"Membros", r_admin:"Administrador", r_editor:"Editor", r_reader:"Somente leitura", role:"Permissão", rolesHelp:"Administrador: gerencia membros e aparelhos. Editor: lê e escreve. Somente leitura: recebe as mudanças, mas não envia nada. A mudança vale quando o aparelho volta ao Obsidian.", addMember:"Adicionar membro", leave:"Sair do cofre", leaveAsk:"Sair deste cofre? Seus aparelhos param de sincronizá-lo.", memberRemoveAsk:"Remover deste cofre? Os aparelhos da pessoa param de sincronizá-lo na hora.", share:"Compartilhar", shareAsk:"Este cofre passa a ser compartilhado. Você continua como administrador e escolhe quem mais entra.", unshare:"Tornar pessoal", unshareAsk:"Este cofre volta para os seus cofres pessoais.", noPersonal:"Nenhum cofre pessoal ainda", noPersonalHelp:"Só você vê o que está em um cofre pessoal.", noShared:"Nenhum cofre compartilhado ainda", noSharedHelp:"Um cofre compartilhado tem membros, cada um com sua permissão.", assign:"Dono", forWho:"Para qual pessoa", you:"você", kind:"Tipo", k_personal:"Pessoal: só você", k_shared:"Compartilhado: com outras pessoas", key:"Chave de instalação", user:"E-mail", repeat:"Repita a nova senha", temp:"Senha temporária", reset:"Nova senha temporária", resetAsk:"Gerar uma nova senha temporária para esta pessoa?", tempTitle:"Senha temporária", tempHelp:"Envie para a pessoa. Ela só aparece agora e precisa ser trocada no primeiro acesso.", panel:"Tela", changeTitle:"Escolha sua senha", changeHelp:"Você entrou com uma senha temporária. Escolha a sua para continuar.", pass:"Senha", newPass:"Nova senha (10 caracteres ou mais)", current:"Senha atual",
     firstHelp:"Primeiro acesso: use seu e-mail e a senha temporária (ADMIN_PASSWORD no arquivo .env do servidor).",
     signInTitle:"Entrar", signInHelp:"Gerencie seus cofres e aparelhos.", signIn:"Entrar", forgot:"Esqueci minha senha", back:"Voltar para o login",
     recoverTitle:"Recuperar acesso", recoverHelp:"Use a chave de instalação do seu servidor para escolher uma nova senha.", recover:"Salvar nova senha",
@@ -364,7 +366,7 @@ function draw() {
     return;
   }
   const admin = v.role === "admin";
-  if (tab === "members" && !v.shared) tab = "devices";
+  if ((tab === "members" && !v.shared) || (tab === "ai" && !admin)) tab = "devices";
   const connected = v.accesses.length > 0, invited = connected || v.invites.length > 0;
   const step = (n, done, now, title, text) => h("div.step" + (done ? ".done" : now ? ".now" : ""), {}, h("b.n", { textContent: done ? "✓" : String(n) }), h("h3", { textContent: title }), h("div.soft.small", { textContent: text }));
   const guide = connected ? null : h("div.card", {}, h("h3", { textContent: t.how }), h("div.steps", {},
@@ -372,7 +374,8 @@ function draw() {
   const tabButton = (id, ic, text, n) => h("button", { type: "button", role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; draw(); } }, ...labelled(ic, text + " (" + n + ")"));
   const stale = v.invites.some((i) => i.status !== "aberto");
   const or = (items, empty) => (items.length ? items : [h("p.empty", { textContent: empty })]);
-  const list = tab === "members" ? v.members.map((m) => memberRow(m, v))
+  const list = tab === "ai" ? [...(data.mcpEnabled ? [] : [h("p.soft", { textContent: t.aiOff })]), ...or(v.ai.map((c) => aiRow(c, v)), t.aiNone)]
+    : tab === "members" ? v.members.map((m) => memberRow(m, v))
     : tab === "devices" ? or(v.accesses.map((a) => deviceRow(a, v)), t.noDevices)
     : or(v.invites.map((i) => inviteRow(i, v)), t.noInvites);
   const alone = v.members.every((m) => m.login === data.login);
@@ -387,10 +390,38 @@ function draw() {
     ...(guide ? [guide] : []),
     h("div.card", {}, h("div.tabs", { role: "tablist" },
       tabButton("devices", "laptop", t.tabDevices, v.accesses.length), tabButton("invites", "mail", t.tabInvites, v.invites.length),
-      v.shared ? tabButton("members", "users", t.tabMembers, v.members.length) : null),
+      v.shared ? tabButton("members", "users", t.tabMembers, v.members.length) : null,
+      admin ? tabButton("ai", "key", t.tabAi, v.ai.length) : null),
       ...list,
+      tab === "ai" && data.mcpEnabled ? h("p", {}, btn(t.aiAdd, ".ghost.mini", () => newAi(v), "plus")) : null,
       tab === "members" && admin ? h("p", {}, btn(t.addMember, ".ghost.mini", () => newMember(v), "plus")) : null,
       tab === "invites" && stale && admin ? h("p", {}, btn(t.clean, ".plain.mini", () => ask({ title: t.clean, ok: t.confirm, run: () => api("invite-clean", { vault: v.name }) }), "trash")) : null));
+}
+
+const newAi = (v) => ask({
+  title: t.aiAdd, text: t.aiWarn, ok: t.aiCreate,
+  fields: [{ id: "name", label: t.aiName, placeholder: t.aiNameHint },
+    { id: "folders", label: t.aiFolders, hint: v.folders.length ? t.aiAvailable + " " + v.folders.join(", ") : "" },
+    { id: "exclude", label: t.aiExclude },
+    { id: "write", label: t.aiWrite, hint: t.aiWriteHint }],
+  run: async (values) => { const r = await api("ai-create", { vault: v.name, ...values }); tab = "ai"; return () => showAi(r); },
+});
+function showAi({ url, token }) {
+  const d = $("dlg"), bearer = "Bearer " + token;
+  const block = (title, value) => [h("h3", { textContent: title }), h("textarea", { readOnly: true, value, rows: value.split("\\n").length, spellcheck: false }),
+    h("div.share", {}, btn(t.copy, ".ghost.mini", (ev) => copy(value, ev.currentTarget), "copy"))];
+  d.replaceChildren(h("h2", { textContent: t.aiReady }), h("p.soft", { textContent: t.aiReadyHelp }),
+    h("p.small.soft", { textContent: t.aiWeb }), ...block(t.aiUrl, url), ...block(t.aiHeader, bearer),
+    ...block(t.aiHermes, ["mcp_servers:", "  tandemsync:", '    url: "' + url + '"', "    headers:", '      Authorization: "' + bearer + '"'].join("\\n")),
+    ...block(t.aiClaw, JSON.stringify({ mcp: { servers: { tandemsync: { url, transport: "streamable-http", headers: { Authorization: bearer } } } } }, null, 2)),
+    ...block(t.aiCode, 'claude mcp add --transport http tandemsync ' + url + ' --header "Authorization: ' + bearer + '"'),
+    h("div.foot", {}, btn(t.close, ".plain", () => d.close())));
+  if (!d.open) d.showModal();
+}
+function aiRow(c, v) {
+  const info = [t.aiReads + " " + c.folders.join(", "), c.exclude.length ? t.aiNot + " " + c.exclude.join(", ") : "", c.write ? t.aiWrites + " " + c.write : t.aiReadOnly, c.active ? ago(c.seen) : t.aiInactive];
+  return row("key", [h("b", { textContent: c.name }), h("div.soft.small", { textContent: info.filter(Boolean).join(" · ") })],
+    btn(t.revoke, ".danger.mini", confirmThen(c.name, t.aiRevokeAsk, t.revoke, () => api("ai-revoke", { vault: v.name, id: c.id })), "trash"));
 }
 
 function showTemporary({ login, temporary }) {

@@ -14,7 +14,7 @@ import { renderInvitePage } from "./invite-page.mjs";
 import { makeZip } from "./zip.mjs";
 import { createAdmin } from "./admin-api.mjs";
 import { initAccounts, touchAccess, noteDevice } from "./accounts.mjs";
-import { initRoles, deviceRole } from "./roles.mjs";
+import { initRoles, deviceRole, roleOf } from "./roles.mjs";
 import { createMcp } from "./mcp.mjs";
 
 const DATA = process.env.DATA_DIR ?? "./data";
@@ -24,6 +24,8 @@ const PUBLIC_URL = (process.env.PUBLIC_URL ?? "").replace(/\/+$/, "");
 const PLUGIN_DIR = process.env.PLUGIN_DIR ?? ""; // pasta com main.js, manifest.json e styles.css (opcional)
 const BRAT_REPO = process.env.BRAT_REPO ?? "";   // ex.: usuario/tandemsync, para instalar pelo BRAT
 const PLUGIN_FILES = { "main.js": "text/javascript", "manifest.json": "application/json", "styles.css": "text/css" };
+const MCP_ENABLED = process.env.MCP_ENABLED === "1";
+const MCP_TOKENS_FILE = process.env.MCP_TOKENS_FILE ?? path.join(DATA, "mcp-tokens.json");
 const MAX_VERSIONS = 50;
 const SNAPSHOT_EVERY_MS = 10 * 60 * 1000;
 const MAX_BODY = 64 * 1024 * 1024;
@@ -303,7 +305,7 @@ async function handlePublic(req, res, url) {
   return false;
 }
 
-const handleAdmin = createAdmin({
+const handleAdmin = createAdmin({ mcpEnabled: MCP_ENABLED, mcpFile: MCP_TOKENS_FILE,
   db, tokensFile: TOKENS_FILE, publicUrl: PUBLIC_URL, password: process.env.ADMIN_PASSWORD ?? "", readBody,
   onRevoke: () => dropRevoked(),
   isOnline: (token) => [...topics.values()].some((set) => [...set].some((c) => c.token === token)),
@@ -319,10 +321,13 @@ function dropRevoked() {
   }
 }
 
-const mcp = process.env.MCP_ENABLED === "1"
-  ? createMcp({ db, tokensFile: process.env.MCP_TOKENS_FILE ?? path.join(DATA, "mcp-tokens.json"),
+const mcp = MCP_ENABLED
+  ? createMcp({ db, tokensFile: MCP_TOKENS_FILE,
       // Same path as a plugin insert, so connected devices are told at once.
-      insertNote: (tenant, values) => runQuery(tenant, { op: "insert", table: "vault_files", values }) })
+      insertNote: (tenant, values) => runQuery(tenant, { op: "insert", table: "vault_files", values }),
+      // A connection made on the management screen lasts while its author runs the vault.
+      canUse: (grant) => !grant.user || roleOf(db, grant.tenant, grant.user) === "admin",
+      seen: (token) => touchAccess(db, token) })
   : null;
 
 async function handle(req, res) {

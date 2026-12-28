@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-"));
 fs.writeFileSync(path.join(dir, "tokens.json"), JSON.stringify({ SYNC: { tenant: "t1", name: "pc" }, OTHER: { tenant: "t2", name: "pc2" } }));
-Object.assign(process.env, { DATA_DIR: dir, MCP_ENABLED: "1" });
+Object.assign(process.env, { DATA_DIR: dir, MCP_ENABLED: "1", ADMIN_PASSWORD: "setup-key-123456", PUBLIC_URL: "https://sync.example.com" });
 const { createServer } = await import("../server.mjs");
 const server = createServer();
 await new Promise((r) => server.listen(0, r));
@@ -82,6 +82,33 @@ test("a note can only be created, new, in the write folder", async () => {
   for (const nome of ["ideia NOVA", "../fora", "a/b", ".oculta", "", "x".repeat(101)])
     assert.equal((await call("criar_nota", { nome, conteudo: "c" })).isError, true, nome);
   assert.equal((await call("criar_nota", { nome: "vazia", conteudo: " " })).isError, true);
+});
+
+test("the management screen creates and removes connections, only for who runs the vault", async () => {
+  let session = "";
+  const admin = async (action, body) => {
+    const res = await fetch(`${base}/admin/api/${action}`, { method: body ? "POST" : "GET", headers: session ? { authorization: "Session " + session } : {}, body: body && JSON.stringify(body) });
+    return { status: res.status, ...(await res.json()) };
+  };
+  assert.equal((await admin("ai-create", { vault: "t1" })).status, 401);
+  session = (await admin("login", { login: "dono@example.com", password: "setup-key-123456" })).session;
+  session = (await admin("password", { password: "uma-senha-boa-1" })).session;
+  assert.equal((await admin("ai-create", { vault: "nao-existe", name: "x", folders: "a" })).status, 403);
+  for (const bad of [{ folders: "" }, { folders: "../a" }, { folders: "cerebro", write: ".obsidian" }, { folders: "cerebro", exclude: "cerebro/memoria", write: "cerebro/memoria" }])
+    assert.equal((await admin("ai-create", { vault: "t1", name: "x", ...bad })).status, 400, JSON.stringify(bad));
+  const made = await admin("ai-create", { vault: "t1", name: "Hermes", folders: "cerebro", exclude: "cerebro/memoria", write: "entrada/hermes" });
+  assert.equal(made.url, "https://sync.example.com/mcp");
+  assert.equal((await admin("ai-create", { vault: "t1", name: "Hermes", folders: "cerebro" })).status, 409);
+  assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "ping" }, made.token)).status, 200);
+  let vault = (await admin("state")).vaults.find((v) => v.name === "t1");
+  assert.deepEqual(vault.ai.map((c) => [c.name, c.folders.join(), c.write, c.seen > 0, c.active]).at(-1), ["Hermes", "cerebro,entrada/hermes", "entrada/hermes", true, true]);
+  assert.ok(!JSON.stringify(vault).includes(made.token));
+  const { id } = vault.ai.find((c) => c.name === "Hermes");
+  await admin("ai-revoke", { vault: "t2", id }); // another vault's id does nothing
+  assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "ping" }, made.token)).status, 200);
+  await admin("ai-revoke", { vault: "t1", id });
+  assert.equal((await post({}, made.token)).status, 401);
+  assert.equal((await admin("state")).vaults.find((v) => v.name === "t1").ai.length, 1); // the one from the command line
 });
 
 test("revoking cuts access at once", async () => {

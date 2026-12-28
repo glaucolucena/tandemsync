@@ -18,6 +18,25 @@ export function loadMcpTokens(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); }
   catch (e) { if (e.code === "ENOENT") return {}; throw e; }
 }
+export function saveMcpTokens(file, data) {
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 1), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+
+const clean = (list) => [...new Set((list ?? []).map((s) => String(s).trim().replace(/^\/+|\/+$/g, "")).filter(Boolean))];
+const validFolder = (f) => f === "*" || f.split("/").every((p) => p && !p.startsWith("."));
+/** Checks and tidies what a new token may see. Returns { grant } or { error }. */
+export function makeGrant({ tenant, name, folders, exclude, write, user }) {
+  const grant = { tenant, name, folders: clean(folders), exclude: clean(exclude), write: clean(write ? [write] : [])[0], user, createdAt: new Date().toISOString() };
+  const all = [...grant.folders, ...grant.exclude, ...(grant.write ? [grant.write] : [])];
+  if (!grant.folders.length || grant.folders.length > 30 || grant.exclude.length > 30 || !all.every(validFolder) || grant.write === "*") return { error: "folders" };
+  // What can be written has to be readable.
+  if (grant.write && !grant.folders.some((f) => inside(grant.write, f))) grant.folders.push(grant.write);
+  if (grant.write && !allowed(grant, `${grant.write}/nota.md`)) return { error: "write" };
+  return { grant };
+}
+export const newToken = () => crypto.randomBytes(32).toString("base64url");
 
 const inside = (path, folder) => folder === "*" || path === folder || path.startsWith(folder + "/");
 /** Is this note visible to the grant? Excluded folders win over allowed ones. */
@@ -53,7 +72,7 @@ function fileName(nome) {
 
 class ToolError extends Error {}
 
-export function createMcp({ db, tokensFile, insertNote, log = console.log }) {
+export function createMcp({ db, tokensFile, insertNote, canUse = () => true, seen = () => {}, log = console.log }) {
   const listStmt = db.prepare("SELECT path FROM vault_files WHERE tenant=? AND deleted=0 AND is_binary=0 ORDER BY path");
   const readStmt = db.prepare("SELECT path, content FROM vault_files WHERE tenant=? AND path=? AND deleted=0 AND is_binary=0");
   const scanStmt = db.prepare("SELECT path, content FROM vault_files WHERE tenant=? AND deleted=0 AND is_binary=0 ORDER BY path");
@@ -150,7 +169,8 @@ export function createMcp({ db, tokensFile, insertNote, log = console.log }) {
     const token = auth?.startsWith("Bearer ") ? auth.slice(7) : "";
     const tokens = loadMcpTokens(tokensFile); // read each time, so revoking works at once
     const key = token && hashToken(token);
-    const grant = key && Object.hasOwn(tokens, key) ? tokens[key] : null;
+    const found = key && Object.hasOwn(tokens, key) ? tokens[key] : null;
+    const grant = found && canUse(found) ? found : null;
     if (!grant) {
       // The last X-Forwarded-For entry is the one our own proxy added.
       const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",").pop().trim();
@@ -159,6 +179,7 @@ export function createMcp({ db, tokensFile, insertNote, log = console.log }) {
       if (!f || now - f.since > 10 * 60 * 1000) failures.set(ip, (f = { n: 0, since: now }));
       return send(res, ++f.n > 30 ? 429 : 401, { error: "não autorizado" });
     }
+    seen(token);
     if (req.method !== "POST") return send(res, 405, { error: "use POST" }, { allow: "POST" });
 
     const chunks = [];

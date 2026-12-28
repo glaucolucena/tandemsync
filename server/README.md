@@ -142,6 +142,8 @@ Keep the encryption password outside the server: without it the copies cannot be
 
 ## Access for AI clients (MCP)
 
+Vault admins can create and remove these connections on the management screen (`/admin`, tab **AI connections**); the token is shown once, ready to paste into Claude, Hermes, OpenClaw or Claude Code. A connection made there stops working when its author is no longer an admin of the vault.
+
 Off by default. With `MCP_ENABLED=1` the server answers on `POST /mcp` with three tools: list, search and read notes. A token can also be allowed to create new notes in one folder; nothing is ever changed or deleted.
 
 ```bash

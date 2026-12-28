@@ -4,10 +4,8 @@
 //   node mcp-token.mjs list
 //   node mcp-token.mjs revoke <name>
 // --folders "*" means the whole vault.
-import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
-import { allowed, hashToken, loadMcpTokens } from "./mcp.mjs";
+import { allowed, hashToken, loadMcpTokens, makeGrant, newToken, saveMcpTokens } from "./mcp.mjs";
 
 const FILE = process.env.MCP_TOKENS_FILE ?? path.join(process.env.DATA_DIR ?? "./data", "mcp-tokens.json");
 const [cmd, ...args] = process.argv.slice(2);
@@ -15,11 +13,7 @@ const flag = (name) => {
   const i = args.indexOf(name);
   return i < 0 ? [] : String(args[i + 1] ?? "").split(",").map((s) => s.trim().replace(/^\/+|\/+$/g, "")).filter(Boolean);
 };
-const save = (data) => {
-  const tmp = FILE + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 1), { mode: 0o600 });
-  fs.renameSync(tmp, FILE);
-};
+const save = (data) => saveMcpTokens(FILE, data);
 const tokens = loadMcpTokens(FILE);
 
 // The write folder has to be one the token can also read.
@@ -42,9 +36,10 @@ if (cmd === "set-write") {
     process.exit(1);
   }
   if (Object.values(tokens).some((t) => t.name === name)) { console.error(`já existe um token "${name}"`); process.exit(1); }
-  const token = crypto.randomBytes(32).toString("base64url");
-  tokens[hashToken(token)] = { tenant, name, folders, exclude: flag("--exclude"), write: flag("--write")[0], createdAt: new Date().toISOString() };
-  checkWrite(tokens[hashToken(token)]);
+  const token = newToken();
+  const { grant, error } = makeGrant({ tenant, name, folders, exclude: flag("--exclude"), write: flag("--write")[0] });
+  if (error) { console.error(error === "write" ? "a pasta de escrita está numa pasta excluída" : "pasta inválida"); process.exit(1); }
+  tokens[hashToken(token)] = grant;
   save(tokens);
   console.log(`Authorization: Bearer ${token}\nGuarde agora: o token não é mostrado de novo.`);
 } else if (cmd === "list") {
