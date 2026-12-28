@@ -6,6 +6,7 @@ services:
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      MCP_ENABLED: ${MCP_ENABLED:-}
       INSTALL_MODE: store
     volumes:
       - data:/data

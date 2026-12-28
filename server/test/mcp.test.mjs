@@ -1,0 +1,73 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-"));
+fs.writeFileSync(path.join(dir, "tokens.json"), JSON.stringify({ SYNC: { tenant: "t1", name: "pc" }, OTHER: { tenant: "t2", name: "pc2" } }));
+Object.assign(process.env, { DATA_DIR: dir, MCP_ENABLED: "1" });
+const { createServer } = await import("../server.mjs");
+const server = createServer();
+await new Promise((r) => server.listen(0, r));
+const base = `http://127.0.0.1:${server.address().port}`;
+after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const cli = (...args) => execFileSync("node", [fileURLToPath(new URL("../mcp-token.mjs", import.meta.url)), ...args], { env: process.env }).toString();
+const token = cli("create", "t1", "claude", "--folders", "cerebro", "--exclude", "cerebro/memoria").match(/Bearer (\S+)/)[1];
+
+async function seed(sync, p, content, extra = {}) {
+  const res = await fetch(`${base}/v1/q`, { method: "POST", headers: { authorization: `Bearer ${sync}` },
+    body: JSON.stringify({ op: "insert", table: "vault_files", values: { id: `${sync}:${p}`, vault_id: "v", path: p, content, is_binary: false, deleted: false, size: content.length, ...extra } }) });
+  assert.equal((await res.json()).error, null);
+}
+await seed("SYNC", "cerebro/índice.md", "# Índice\nPendências do projeto");
+await seed("SYNC", "cerebro/memoria/x.md", "SEGREDO-memoria");
+await seed("SYNC", "pessoal/financas.md", "SEGREDO-financas");
+await seed("SYNC", "cerebro/.obsidian/a.md", "SEGREDO-oculto");
+await seed("SYNC", "cerebro/apagada.md", "SEGREDO-apagada", { deleted: true });
+await seed("SYNC", "cerebro/longa.md", "a".repeat(70_000));
+await seed("OTHER", "cerebro/alheia.md", "SEGREDO-outro-cofre");
+
+const post = (body, tok = token) => fetch(`${base}/mcp`, { method: "POST", headers: tok ? { authorization: `Bearer ${tok}` } : {}, body: typeof body === "string" ? body : JSON.stringify(body) });
+const rpc = async (method, params) => (await post({ jsonrpc: "2.0", id: 1, method, params })).json();
+const call = async (name, args) => (await rpc("tools/call", { name, arguments: args })).result;
+const text = async (name, args) => (await call(name, args)).content[0].text;
+
+test("only an MCP token in the header gets in, and it cannot use the sync API", async () => {
+  for (const bad of ["", "SYNC", "nope"]) assert.equal((await post({}, bad)).status, 401);
+  assert.equal((await fetch(`${base}/mcp?token=${token}`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${base}/v1/whoami`, { headers: { authorization: `Bearer ${token}` } })).status, 401);
+  assert.equal((await fetch(`${base}/mcp`, { headers: { authorization: `Bearer ${token}` } })).status, 405);
+});
+
+test("handshake, tool list and bad requests", async () => {
+  assert.equal((await rpc("initialize", { protocolVersion: "2025-06-18" })).result.protocolVersion, "2025-06-18");
+  assert.equal((await post({ jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
+  assert.deepEqual((await rpc("tools/list")).result.tools.map((t) => t.name), ["listar_notas", "buscar", "ler_nota"]);
+  assert.equal((await rpc("tools/call", { name: "constructor" })).error.code, -32602);
+  assert.equal((await post("{")).status, 400);
+  assert.equal((await post("null")).status, 400);
+  assert.equal((await post("x".repeat(70_000))).status, 413);
+});
+
+test("only the allowed folders of this vault are visible", async () => {
+  assert.equal(await text("listar_notas", {}), "cerebro/longa.md\ncerebro/índice.md");
+  assert.equal(await text("listar_notas", { pasta: "pessoal" }), "Nenhuma nota liberada.");
+  assert.equal(await text("buscar", { texto: "segredo" }), "Nada encontrado.");
+  assert.match(await text("buscar", { texto: "pendencias" }), /índice\.md: Pendências/);
+  for (const p of ["pessoal/financas.md", "cerebro/memoria/x.md", "cerebro/.obsidian/a.md", "cerebro/apagada.md", "cerebro/alheia.md", "cerebro/../pessoal/financas.md"])
+    assert.equal((await call("ler_nota", { caminho: p })).isError, true, p);
+});
+
+test("long notes come in parts", async () => {
+  assert.match(await text("ler_nota", { caminho: "cerebro/longa.md" }), /inicio=60000\]$/);
+  assert.equal((await text("ler_nota", { caminho: "cerebro/longa.md", inicio: 60000 })).length, 10_000);
+});
+
+test("revoking cuts access at once", async () => {
+  cli("revoke", "claude");
+  assert.equal((await post({})).status, 401);
+});

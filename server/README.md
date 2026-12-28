@@ -139,3 +139,18 @@ The tests start the real server on random ports and also exercise the plugin's c
 2. On the server: `./offsite-r2.sh setup`. It asks for the keys and an encryption password, sends, downloads again and compares.
 
 Keep the encryption password outside the server: without it the copies cannot be opened.
+
+## Read-only access for AI clients (MCP)
+
+Off by default. With `MCP_ENABLED=1` the server answers on `POST /mcp` with three tools: list, search and read notes. Nothing can be written.
+
+```bash
+# token for one vault (tenant), limited to some folders; shown only once
+node mcp-token.mjs create <tenant> claude --folders 00_cerebro --exclude 00_cerebro/06_memoria-claude
+node mcp-token.mjs list
+node mcp-token.mjs revoke claude
+```
+
+In Docker, prefix with `docker compose exec tandemsync`. In claude.ai, add a custom connector with `https://your-domain/mcp` and the request header `Authorization: Bearer <token>`.
+
+What the client reads is sent to the AI provider. Only hashes of the tokens are stored (`mcp-tokens.json`), sync tokens do not work on `/mcp`, and the token is never accepted in the URL.
